@@ -15,15 +15,16 @@
   input { background:var(--fundo); color:var(--texto); min-width:0; }
   button { background:var(--cor); color:#fff; }
   #aviso { margin:8px 10px; font-weight:600; }
-  #opcoes { max-height:35vh; overflow:auto; padding:0 10px; }
+  #opcoes { max-height:30vh; overflow:auto; }
+  #opcoes:empty { display:none; }
   #opcoes button { display:block; width:100%; margin-bottom:6px; text-align:left; background:var(--fundo); color:var(--texto); }
   #mapa { flex:1; min-height:200px; }
 </style>
 </head>
 <body>
 <form id="rota">
-  <input id="origem" placeholder="Saída: minha localização" aria-label="Saída (vazio usa sua localização)">
-  <input id="destino" placeholder="Para onde vamos?" aria-label="Destino" required>
+  <input id="origem" autocomplete="off" placeholder="Saída: minha localização" aria-label="Saída (vazio usa sua localização)">
+  <input id="destino" autocomplete="off" placeholder="Para onde vamos?" aria-label="Destino" required>
   <button>Traçar rota</button>
 </form>
 <p id="aviso" role="status"></p>
@@ -40,12 +41,6 @@ const escolhidos = {};              // lugares já escolhidos na lista
 const camada = L.layerGroup().addTo(mapa);
 const avisar = (t) => { $('aviso').textContent = t; };
 
-// Se o texto mudar, esquece a escolha anterior
-['origem', 'destino'].forEach((id) => $(id).addEventListener('input', () => {
-  delete escolhidos[id];
-  $('opcoes').replaceChildren();
-}));
-
 function minhaLocalizacao() {
   return new Promise((ok, erro) => navigator.geolocation.getCurrentPosition(
     (p) => ok({ lat: p.coords.latitude, lon: p.coords.longitude }),
@@ -60,33 +55,56 @@ async function pedir(url) {
   return r.json();
 }
 
-// Mostra até 5 resultados para você tocar no certo
-async function escolher(id) {
+// Sugestões enquanto você digita (serviço gratuito Photon)
+let espera, pedido = 0;
+
+function limpar() {
+  clearTimeout(espera);
+  pedido++;                       // descarta respostas atrasadas
+  $('opcoes').replaceChildren();
+}
+
+async function sugerir(id) {
+  const meu = ++pedido;
   const c = mapa.getCenter();
-  const perto = [c.lng - 0.5, c.lat + 0.5, c.lng + 0.5, c.lat - 0.5].join(',');
-  const lugares = await pedir('https://nominatim.openstreetmap.org/search?format=json&limit=5&viewbox=' + perto + '&q=' + encodeURIComponent($(id).value.trim()));
-  if (!lugares.length) throw new Error('Não achei. Coloque a cidade junto.');
-  avisar('Toque no lugar certo (' + (id === 'origem' ? 'saída' : 'destino') + '):');
-  $('opcoes').replaceChildren(...lugares.map((l) => {
+  const dados = await pedir(`https://photon.komoot.io/api/?limit=5&lat=${c.lat}&lon=${c.lng}&q=${encodeURIComponent($(id).value.trim())}`);
+  if (meu !== pedido) return;
+  if (!dados.features.length) throw new Error('Não achei. Coloque a cidade junto.');
+  avisar('');
+  $(id).after($('opcoes'));       // lista logo abaixo do campo
+  $('opcoes').replaceChildren(...dados.features.map((f) => {
+    const p = f.properties;
+    const nome = p.name || [p.street, p.housenumber].filter(Boolean).join(', ');
+    const texto = [...new Set([nome, p.street, p.district, p.city, p.state].filter(Boolean))].join(' - ');
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = l.display_name;
+    b.textContent = texto;
     b.onclick = () => {
-      escolhidos[id] = { lat: +l.lat, lon: +l.lon };
-      $('opcoes').replaceChildren();
-      $('rota').requestSubmit();
+      const [lon, lat] = f.geometry.coordinates;
+      escolhidos[id] = { lat, lon };
+      $(id).value = texto;
+      $(id).blur();
+      limpar();
+      if (escolhidos.destino) $('rota').requestSubmit();
     };
     return b;
   }));
 }
 
+['origem', 'destino'].forEach((id) => $(id).addEventListener('input', () => {
+  delete escolhidos[id];
+  limpar();
+  if ($(id).value.trim().length < 3) return;
+  espera = setTimeout(() => sugerir(id).catch((e) => avisar(e.message)), 400);
+}));
+
 $('rota').addEventListener('submit', async (e) => {
   e.preventDefault();
-  $('opcoes').replaceChildren();
+  limpar();
   avisar('Procurando...');
   try {
-    if ($('origem').value.trim() && !escolhidos.origem) return await escolher('origem');
-    if (!escolhidos.destino) return await escolher('destino');
+    if ($('origem').value.trim() && !escolhidos.origem) return await sugerir('origem');
+    if (!escolhidos.destino) return await sugerir('destino');
     const a = escolhidos.origem || await minhaLocalizacao();
     const b = escolhidos.destino;
     // Rota de carro pelo serviço gratuito OSRM
