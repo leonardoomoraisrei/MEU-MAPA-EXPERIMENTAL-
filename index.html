@@ -105,6 +105,23 @@ async function sugerir(id) {
   espera = setTimeout(() => sugerir(id).catch((e) => avisar(e.message)), 400);
 }));
 
+// Ao tocar na saída, puxa sua localização atual
+const MINHA = 'Minha localização';
+$('origem').addEventListener('focus', async () => {
+  const campo = $('origem');
+  if (campo.value && campo.value !== MINHA) return;   // você escreveu outro lugar
+  avisar('Pegando sua localização...');
+  try {
+    const p = await minhaLocalizacao();
+    if (campo.value && campo.value !== MINHA) return; // começou a digitar antes
+    campo.value = MINHA;
+    escolhidos.origem = p;
+    avisar('');
+    mapa.setView([p.lat, p.lon], 15);
+    if (document.activeElement === campo) campo.select(); // é só digitar pra trocar
+  } catch (erro) { avisar(erro.message); }
+});
+
 let eu;
 $('aqui').addEventListener('click', async () => {
   try {
