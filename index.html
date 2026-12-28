@@ -3,26 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Meu Mapa</title>
+<title>MAPSZURE</title>
+<meta name="apple-mobile-web-app-title" content="MAPSZURE">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-  :root { --fundo:#fff; --texto:#17242d; --cor:#0b6e69; color-scheme: light dark; }
-  @media (prefers-color-scheme: dark) { :root { --fundo:#17242d; --texto:#eef5f4; --cor:#2a9d94; } }
-  html, body { height:100%; margin:0; font-family:system-ui,sans-serif; background:var(--fundo); color:var(--texto); }
-  body { display:flex; flex-direction:column; }
-  form { display:grid; gap:8px; padding:calc(10px + env(safe-area-inset-top)) 10px 0; }
-  input, button { font-size:16px; padding:10px 12px; border-radius:8px; border:1px solid var(--cor); }
-  input { background:var(--fundo); color:var(--texto); min-width:0; }
-  button { background:var(--cor); color:#fff; }
-  #aviso { margin:8px 10px; font-weight:600; }
+  :root { --fundo:rgba(255,255,255,.88); --campo:#eef0f6; --texto:#14162b; --cor:#5b4bff; --cor2:#00b8d9; color-scheme:light dark; }
+  @media (prefers-color-scheme: dark) { :root { --fundo:rgba(20,22,40,.88); --campo:#262944; --texto:#f1f2ff; }
+    .leaflet-tile { filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9); } }
+  html, body { height:100%; margin:0; font-family:-apple-system,system-ui,sans-serif; color:var(--texto); }
+  #mapa { position:fixed; inset:0; }
+  form, #aviso { position:fixed; left:12px; right:12px; z-index:1000; background:var(--fundo); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); border-radius:22px; box-shadow:0 8px 30px rgba(0,0,0,.22); }
+  form { top:calc(10px + env(safe-area-inset-top)); display:grid; gap:8px; padding:14px; }
+  h1 { margin:0 2px 2px; font-size:19px; font-weight:800; letter-spacing:2px; }
+  h1 span { color:var(--cor); }
+  input, button { font-size:16px; padding:13px 14px; border:0; border-radius:14px; }
+  input { background:var(--campo); color:var(--texto); min-width:0; }
+  button { background:linear-gradient(135deg,var(--cor),var(--cor2)); color:#fff; font-weight:700; }
+  #aviso { bottom:calc(26px + env(safe-area-inset-bottom)); margin:0; padding:16px 18px; font-weight:700; }
+  #aviso:empty, #opcoes:empty { display:none; }
   #opcoes { max-height:30vh; overflow:auto; }
-  #opcoes:empty { display:none; }
-  #opcoes button { display:block; width:100%; margin-bottom:6px; text-align:left; background:var(--fundo); color:var(--texto); }
-  #mapa { flex:1; min-height:200px; }
+  #opcoes button { display:block; width:100%; margin-bottom:6px; text-align:left; font-weight:500; background:var(--campo); color:var(--texto); }
+  #aqui { position:fixed; right:14px; bottom:calc(100px + env(safe-area-inset-bottom)); z-index:1000; width:54px; height:54px; padding:0; border-radius:50%; font-size:26px; box-shadow:0 6px 20px rgba(0,0,0,.3); }
 </style>
 </head>
 <body>
 <form id="rota">
+  <h1>MAPS<span>ZURE</span></h1>
   <input id="origem" autocomplete="off" placeholder="Saída: minha localização" aria-label="Saída (vazio usa sua localização)">
   <input id="destino" autocomplete="off" placeholder="Para onde vamos?" aria-label="Destino" required>
   <button>Traçar rota</button>
@@ -30,10 +36,11 @@
 <p id="aviso" role="status"></p>
 <div id="opcoes"></div>
 <div id="mapa"></div>
+<button id="aqui" type="button" aria-label="Onde estou">◎</button>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
-const mapa = L.map('mapa').setView([-29.168, -51.179], 13);
+const mapa = L.map('mapa', { zoomControl: false }).setView([-29.168, -51.179], 13);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(mapa);
 
 const $ = (id) => document.getElementById(id);
@@ -98,6 +105,16 @@ async function sugerir(id) {
   espera = setTimeout(() => sugerir(id).catch((e) => avisar(e.message)), 400);
 }));
 
+let eu;
+$('aqui').addEventListener('click', async () => {
+  try {
+    const p = await minhaLocalizacao();
+    if (eu) eu.remove();
+    eu = L.circleMarker([p.lat, p.lon], { radius: 9, color: '#fff', weight: 3, fillColor: '#5b4bff', fillOpacity: 1 }).addTo(mapa);
+    mapa.setView([p.lat, p.lon], 16);
+  } catch (erro) { avisar(erro.message); }
+});
+
 $('rota').addEventListener('submit', async (e) => {
   e.preventDefault();
   limpar();
@@ -112,11 +129,11 @@ $('rota').addEventListener('submit', async (e) => {
     if (dados.code !== 'Ok') throw new Error('Não achei um caminho entre esses pontos.');
     const rota = dados.routes[0];
     camada.clearLayers();
-    const linha = L.geoJSON(rota.geometry, { style: { color: '#0b6e69', weight: 6 } }).addTo(camada);
+    const linha = L.geoJSON(rota.geometry, { style: { color: '#5b4bff', weight: 7 } }).addTo(camada);
     L.marker([a.lat, a.lon]).bindPopup('Saída').addTo(camada);
     L.marker([b.lat, b.lon]).bindPopup('Destino').addTo(camada);
     mapa.invalidateSize();
-    mapa.fitBounds(linha.getBounds(), { padding: [30, 30] });
+    mapa.fitBounds(linha.getBounds(), { paddingTopLeft: [30, $('rota').offsetHeight + 40], paddingBottomRight: [30, 120] });
     const min = Math.round(rota.duration / 60);
     avisar(`${(rota.distance / 1000).toFixed(1).replace('.', ',')} km, cerca de ${min} min de carro (sem trânsito)`);
   } catch (erro) {
