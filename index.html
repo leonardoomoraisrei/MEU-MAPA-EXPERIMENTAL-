@@ -25,24 +25,20 @@
   #opcoes { max-height:30vh; overflow:auto; }
   #opcoes button { display:block; width:100%; margin-bottom:6px; text-align:left; font-weight:500; background:var(--campo); color:var(--texto); }
   #aqui { position:fixed; right:14px; bottom:calc(166px + env(safe-area-inset-bottom)); z-index:1000; width:54px; height:54px; padding:0; border-radius:50%; font-size:26px; box-shadow:0 6px 20px rgba(0,0,0,.3); }
-  #buscar { position:fixed; right:14px; bottom:calc(100px + env(safe-area-inset-bottom)); z-index:1000; width:54px; height:54px; padding:0; border-radius:50%; display:grid; place-items:center; box-shadow:0 6px 20px rgba(0,0,0,.3); }
   #historico { max-height:28vh; overflow:auto; }
   #historico:empty { display:none; }
   #historico button { display:block; width:100%; margin-bottom:6px; text-align:left; font-weight:500; background:var(--campo); color:var(--texto); }
   .topo { display:flex; justify-content:space-between; align-items:center; }
   #voltar { display:none; padding:8px 12px; font-size:14px; }
-  #ajustar { padding:9px; font-size:14px; }
-  #ajustar[hidden] { display:none; }
   body.cheio form { inset:0; border-radius:0; align-content:start; overflow:auto; background:#171a2b; color:#f1f2ff; --campo:#262944; --texto:#f1f2ff; padding-top:calc(14px + env(safe-area-inset-top)); padding-bottom:50vh; }
   body.cheio #voltar { display:block; }
-  body.cheio #aqui, body.cheio #buscar { display:none; }
+  body.cheio #aqui { display:none; }
   body.cheio #historico, body.cheio #opcoes { max-height:none; }
   form #aviso { position:static; box-shadow:none; padding:4px; background:none; }
   body.digitando form[data-campo="origem"] #destino, body.digitando form[data-campo="destino"] #origem,
-  body.digitando .topo, body.digitando #ajustar, body.digitando form > button:not([type]) { display:none; }
+  body.digitando .topo, body.digitando form > button:not([type]) { display:none; }
   body.digitando #opcoes, body.digitando #historico { max-height:var(--lista); }
-  body.rota:not(.cheio) .topo, body.rota:not(.cheio) #origem, body.rota:not(.cheio) #ajustar, body.rota:not(.cheio) form > button:not([type]) { display:none; }
-  body.rota #buscar { bottom:calc(240px + env(safe-area-inset-bottom)); }
+  body.rota:not(.cheio) .topo, body.rota:not(.cheio) form > button:not([type]) { display:none; }
   body.rota #aqui { bottom:calc(306px + env(safe-area-inset-bottom)); }
   #cartao { position:fixed; left:12px; right:12px; bottom:calc(26px + env(safe-area-inset-bottom)); z-index:1000; padding:16px; border-radius:24px; color:#fff; background:linear-gradient(145deg,#1c2040,#2a2170); box-shadow:0 10px 34px rgba(0,0,0,.4); }
   #cartao[hidden], body.cheio #cartao, body.digitando #cartao { display:none; }
@@ -58,13 +54,15 @@
   .caminhos:empty { display:none; }
   .caminhos button { flex:1 0 auto; padding:10px 12px; font-size:14px; background:#9fd0ff; color:#10213a; }
   .caminhos button.ativa { background:#0a6cff; color:#fff; }
+  #buscar { position:fixed; right:14px; bottom:calc(100px + env(safe-area-inset-bottom)); z-index:1000; width:54px; height:54px; padding:0; border-radius:50%; display:grid; place-items:center; box-shadow:0 6px 20px rgba(0,0,0,.3); }
+  body.rota #buscar { bottom:calc(240px + env(safe-area-inset-bottom)); }
+  body.cheio #buscar { display:none; }
 </style>
 </head>
 <body>
 <form id="rota">
   <div class="topo"><h1>MAPS<span>ZURE</span></h1><button id="voltar" type="button">✕ Voltar</button></div>
   <input id="origem" autocomplete="off" placeholder="Saída: minha localização" aria-label="Saída (vazio usa sua localização)">
-  <button id="ajustar" type="button" hidden>📍 Ajustar saída no mapa</button>
   <input id="destino" autocomplete="off" placeholder="Para onde vamos?" aria-label="Destino" required>
   <button>Traçar rota</button>
   <div id="historico"></div>
@@ -205,7 +203,6 @@ $('origem').addEventListener('focus', async () => {
     if (!podeTrocar()) return;               // começou a digitar antes
     campo.value = texto;
     escolhidos.origem = { ...p, gps: true };
-    $('ajustar').hidden = false;
     avisar(`Precisão do GPS: cerca de ${Math.round(p.precisao)} m`);
     mapa.setView([p.lat, p.lon], 16);
     if (document.activeElement === campo) campo.select();
@@ -251,18 +248,6 @@ $('destino').addEventListener('input', () => {
 $('origem').addEventListener('focus', () => $('historico').replaceChildren());
 mapa.on('click', () => $('historico').replaceChildren());
 
-// Botão da estrada: vai direto para a pesquisa
-$('buscar').addEventListener('click', () => {
-  novaPesquisa();
-  pararDeDigitar();
-  abrirBusca();
-  limpar();
-  $('destino').value = '';
-  delete escolhidos.destino;
-  $('destino').focus();
-  mostrarHistorico();
-});
-
 // Tela de pesquisa sem o mapa
 function abrirBusca() {
   document.body.classList.add('cheio');
@@ -271,30 +256,8 @@ function abrirBusca() {
 function fecharBusca() {
   document.body.classList.remove('cheio');
   document.body.append($('aviso'));
-  $('ajustar').hidden = !escolhidos.origem?.gps;
 }
 $('voltar').addEventListener('click', () => { limpar(); $('historico').replaceChildren(); document.activeElement.blur(); avisar(''); fecharBusca(); });
-
-// Pino que você arrasta para corrigir a saída
-let pino;
-$('ajustar').addEventListener('click', () => {
-  const p = escolhidos.origem;
-  if (!p) return;
-  fecharBusca();
-  if (pino) pino.remove();
-  pino = L.marker([p.lat, p.lon], { draggable: true }).addTo(mapa);
-  mapa.setView([p.lat, p.lon], 18);
-  avisar('Arraste o pino até o lugar certo.');
-  pino.on('dragend', async () => {
-    const { lat, lng } = pino.getLatLng();
-    const novo = { lat, lon: lng, gps: true };
-    escolhidos.origem = novo;
-    const texto = await enderecoDe(novo);
-    if (escolhidos.origem !== novo) return;
-    $('origem').value = texto;
-    avisar('Saída ajustada: ' + texto);
-  });
-});
 
 // Enquanto digita, só o campo e a lista (para o teclado não esconder)
 function digitar(id) {
@@ -363,6 +326,79 @@ function mostrarRotas(rotas, a, b, escolhida = 0) {
   $('cartao').hidden = false;
 }
 
+// ===== Caminhos: Valhalla (vários) e OSRM de reserva =====
+// A linha vem compactada; isto transforma em [longitude, latitude]
+function decodificar(texto) {
+  const pontos = [];
+  let i = 0, lat = 0, lon = 0;
+  const ler = () => {
+    let soma = 0, casa = 0, c;
+    do { c = texto.charCodeAt(i++) - 63; soma |= (c & 31) << casa; casa += 5; } while (c >= 32);
+    return soma & 1 ? ~(soma >> 1) : soma >> 1;
+  };
+  while (i < texto.length) { lat += ler(); lon += ler(); pontos.push([lon / 1e6, lat / 1e6]); }
+  return pontos;
+}
+
+async function valhalla(a, b, extra) {
+  const pergunta = { locations: [{ lat: a.lat, lon: a.lon }, { lat: b.lat, lon: b.lon }], costing: 'auto', ...extra };
+  const d = await pedir('https://valhalla1.openstreetmap.de/route?json=' + encodeURIComponent(JSON.stringify(pergunta)));
+  return [d.trip, ...(d.alternates || []).map((x) => x.trip)].map((t) => {
+    // as duas estradas em que você mais anda
+    const km = {};
+    t.legs[0].maneuvers.forEach((m) => { const n = m.street_names?.[0]; if (n) km[n] = (km[n] || 0) + m.length; });
+    return {
+      geometry: { type: 'LineString', coordinates: decodificar(t.legs[0].shape) },
+      duration: t.summary.time,
+      distance: t.summary.length * 1000,
+      legs: [{ summary: Object.keys(km).sort((x, y) => km[y] - km[x]).slice(0, 2).join(', ') }]
+    };
+  });
+}
+
+// Dois caminhos são iguais se quase todos os pontos de um passam pelo outro
+function parecidos(r1, r2) {
+  const p = r1.geometry.coordinates, q = r2.geometry.coordinates;
+  const amostra = p.filter((_, i) => i % Math.ceil(p.length / 60) === 0);
+  const juntos = amostra.filter(([x, y]) => q.some(([u, v]) => Math.abs(x - u) < 0.003 && Math.abs(y - v) < 0.003));
+  return juntos.length / amostra.length > 0.9;
+}
+
+async function buscarRotas(a, b) {
+  const achadas = [];
+  const juntar = (lista) => lista.forEach((r) => {
+    const longaDemais = achadas.length && r.duration > achadas[0].duration * 1.8;
+    if (achadas.length < 3 && !longaDemais && !achadas.some((x) => parecidos(r, x))) achadas.push(r);
+  });
+  // tenta o caminho normal, depois evitando rodovia, depois o mais curto
+  const tentativas = [
+    { alternates: 2 },
+    { costing_options: { auto: { use_highways: 0.1 } } },
+    { costing_options: { auto: { shortest: true } } }
+  ];
+  for (const extra of tentativas) {
+    if (achadas.length === 3) break;
+    try { juntar(await valhalla(a, b, extra)); } catch {}
+    await new Promise((ok) => setTimeout(ok, 1100)); // respeita o limite do serviço gratuito
+  }
+  if (achadas.length) return achadas;
+  const d = await pedir(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson&alternatives=3&steps=true`);
+  if (d.code !== 'Ok') throw new Error('Não achei um caminho entre esses pontos.');
+  return d.routes;
+}
+
+// Botão da estrada: vai direto para a pesquisa
+$('buscar').addEventListener('click', () => {
+  novaPesquisa();
+  pararDeDigitar();
+  abrirBusca();
+  limpar();
+  $('destino').value = '';
+  delete escolhidos.destino;
+  $('destino').focus();
+  mostrarHistorico();
+});
+
 let eu;
 $('aqui').addEventListener('click', async () => {
   try {
@@ -383,10 +419,7 @@ $('rota').addEventListener('submit', async (e) => {
     if (!escolhidos.destino) return await sugerir('destino');
     const a = escolhidos.origem || await minhaLocalizacao();
     const b = escolhidos.destino;
-    // Rotas de carro (com alternativas) pelo serviço gratuito OSRM
-    const dados = await pedir(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=full&geometries=geojson&alternatives=3&steps=true`);
-    if (dados.code !== 'Ok') throw new Error('Não achei um caminho entre esses pontos.');
-    if (pino) pino.remove();
+    const rotas = await buscarRotas(a, b);
     $('historico').replaceChildren();
     guardar({ texto: $('destino').value, lat: b.lat, lon: b.lon });
     document.activeElement.blur();
@@ -394,10 +427,10 @@ $('rota').addEventListener('submit', async (e) => {
     pararDeDigitar();
     document.body.classList.add('rota');
     avisar('');
-    mostrarRotas(dados.routes, a, b);
+    mostrarRotas(rotas, a, b);
     mapa.invalidateSize();
     const limites = L.featureGroup(camada.getLayers()).getBounds();
-    mapa.fitBounds(limites, { paddingTopLeft: [24, $('rota').offsetHeight + 30], paddingBottomRight: [24, $('cartao').offsetHeight + 30] });
+    mapa.fitBounds(limites, { paddingTopLeft: [24, $('rota').offsetHeight + 70], paddingBottomRight: [24, $('cartao').offsetHeight + 30] });
   } catch (erro) {
     avisar(erro.message);
   }
