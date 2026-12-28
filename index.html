@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css">
 <style>
-  .leaflet-container { background:#252d3b; }
+  .leaflet-container { background:#f9fbfa; }
   :root { --fundo:rgba(255,255,255,.88); --campo:#eef0f6; --texto:#14162b; --cor:#5b4bff; --cor2:#00b8d9; color-scheme:light dark; }
   @media (prefers-color-scheme: dark) { :root { --fundo:rgba(20,22,40,.88); --campo:#262944; --texto:#f1f2ff; } }
   html, body { height:100%; margin:0; font-family:-apple-system,system-ui,sans-serif; color:var(--texto); }
@@ -81,10 +81,10 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
 <script>
-const mapa = L.map('mapa', { zoomControl: false, zoomSnap: 0.25, maxZoom: 19 }).setView([-29.168, -51.179], 13);
+const mapa = L.map('mapa', { zoomControl: false, zoomSnap: 0.25, maxZoom: 19 }).setView([-29.168, -51.179], 15);
 // ===== Cores do mapa (mude aqui) =====
-const COR = { chao:'#252d3b', agua:'#23467a', parque:'#27564a', predio:'#2e394c',
-  rua:'#46566e', avenida:'#667a96', rodovia:'#8695ab', texto:'#e3ebf7', contorno:'#1b212c' };
+const COR = { chao:'#f9fbfa', agua:'#a0e4ff', parque:'#c2f2ca', predio:'#e3e6e9',
+  rua:'#d6dbdf', avenida:'#c9ced4', rodovia:'#bbc1c8', texto:'#56616b', contorno:'#ffffff' };
 
 const via = (id, classes, cor, fino, grosso) => ({ id, type:'line', source:'mapa', 'source-layer':'transportation',
   filter:['match', ['get','class'], classes, true, false],
@@ -290,7 +290,7 @@ function mostrarRotas(rotas, a, b, escolhida = 0) {
   const ordem = rotas.map((_, i) => i).sort((x, y) => (x === escolhida) - (y === escolhida));
   ordem.forEach((i) => {
     const ativa = i === escolhida;
-    L.geoJSON(rotas[i].geometry, { style: { color: ativa ? '#0a6cff' : '#9fd0ff', weight: ativa ? 8 : 6, opacity: 1 } })
+    L.geoJSON(rotas[i].geometry, { style: { color: ativa ? '#0a6cff' : '#7fbcff', weight: ativa ? 8 : 6, opacity: 1 } })
       .on('click', (e) => { L.DomEvent.stop(e); mostrarRotas(rotas, a, b, i); })
       .addTo(camada);
   });
@@ -403,6 +403,17 @@ $('buscar').addEventListener('click', () => {
 });
 
 let eu;
+// Ao abrir: aproxima na sua posição e o ponto azul acompanha você
+let mexeu = false;
+['pointerdown', 'focusin'].forEach((t) => document.addEventListener(t, () => { mexeu = true; }, { once: true }));
+let primeira = true;
+navigator.geolocation.watchPosition((p) => {
+  const onde = [p.coords.latitude, p.coords.longitude];
+  if (!eu) eu = L.circleMarker(onde, { radius: 10, color: '#fff', weight: 3, fillColor: '#00b4d8', fillOpacity: 1 }).addTo(mapa);
+  else eu.setLatLng(onde);
+  if (primeira && !mexeu) mapa.setView(onde, 17);
+  primeira = false;
+}, () => {}, { enableHighAccuracy: true });
 $('aqui').addEventListener('click', async () => {
   try {
     const p = await minhaLocalizacao();
