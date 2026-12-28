@@ -29,12 +29,22 @@
   #historico { max-height:28vh; overflow:auto; }
   #historico:empty { display:none; }
   #historico button { display:block; width:100%; margin-bottom:6px; text-align:left; font-weight:500; background:var(--campo); color:var(--texto); }
+  .topo { display:flex; justify-content:space-between; align-items:center; }
+  #voltar { display:none; padding:8px 12px; font-size:14px; }
+  #ajustar { padding:9px; font-size:14px; }
+  #ajustar[hidden] { display:none; }
+  body.cheio form { inset:0; border-radius:0; align-content:start; overflow:auto; background:#171a2b; color:#f1f2ff; --campo:#262944; --texto:#f1f2ff; padding-top:calc(14px + env(safe-area-inset-top)); padding-bottom:50vh; }
+  body.cheio #voltar { display:block; }
+  body.cheio #aqui, body.cheio #buscar { display:none; }
+  body.cheio #historico, body.cheio #opcoes { max-height:none; }
+  form #aviso { position:static; box-shadow:none; padding:4px; background:none; }
 </style>
 </head>
 <body>
 <form id="rota">
-  <h1>MAPS<span>ZURE</span></h1>
+  <div class="topo"><h1>MAPS<span>ZURE</span></h1><button id="voltar" type="button">✕ Voltar</button></div>
   <input id="origem" autocomplete="off" placeholder="Saída: minha localização" aria-label="Saída (vazio usa sua localização)">
+  <button id="ajustar" type="button" hidden>📍 Ajustar saída no mapa</button>
   <input id="destino" autocomplete="off" placeholder="Para onde vamos?" aria-label="Destino" required>
   <button>Traçar rota</button>
   <div id="historico"></div>
@@ -87,11 +97,22 @@ const camada = L.layerGroup().addTo(mapa);
 const avisar = (t) => { $('aviso').textContent = t; };
 
 function minhaLocalizacao() {
-  return new Promise((ok, erro) => navigator.geolocation.getCurrentPosition(
-    (p) => ok({ lat: p.coords.latitude, lon: p.coords.longitude }),
-    () => erro(new Error('Não peguei sua localização. Libere a permissão ou digite a saída.')),
-    { enableHighAccuracy: true, timeout: 15000 }
-  ));
+  return new Promise((ok, erro) => {
+    let melhor, fim = false;
+    const terminar = () => {
+      if (fim) return;
+      fim = true;
+      navigator.geolocation.clearWatch(id);
+      clearTimeout(limite);
+      melhor ? ok(melhor) : erro(new Error('Não peguei sua localização. Libere a permissão ou digite a saída.'));
+    };
+    const id = navigator.geolocation.watchPosition((p) => {
+      const c = p.coords;
+      if (!melhor || c.accuracy < melhor.precisao) melhor = { lat: c.latitude, lon: c.longitude, precisao: c.accuracy };
+      if (c.accuracy <= 12) terminar();
+    }, (e) => { if (e.code === 1) terminar(); }, { enableHighAccuracy: true, maximumAge: 0 });
+    const limite = setTimeout(terminar, 10000);
+  });
 }
 
 async function pedir(url) {
@@ -146,10 +167,9 @@ async function sugerir(id) {
 // Ao tocar na saída, puxa sua localização e mostra a rua
 async function enderecoDe(p) {
   try {
-    const d = await pedir(`https://photon.komoot.io/reverse?lat=${p.lat}&lon=${p.lon}`);
-    const e = d.features[0].properties;
-    const rua = [e.street || e.name, e.housenumber].filter(Boolean).join(', ');
-    return [rua, e.district, e.city].filter(Boolean).join(' - ') || 'Minha localização';
+    const d = await pedir(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=17&lat=${p.lat}&lon=${p.lon}`);
+    const e = d.address;
+    return [e.road, e.suburb || e.neighbourhood, e.city || e.town || e.village].filter(Boolean).join(' - ') || 'Minha localização';
   } catch { return 'Minha localização'; }
 }
 
@@ -164,7 +184,8 @@ $('origem').addEventListener('focus', async () => {
     if (!podeTrocar()) return;               // começou a digitar antes
     campo.value = texto;
     escolhidos.origem = { ...p, gps: true };
-    avisar('');
+    $('ajustar').hidden = false;
+    avisar(`Precisão do GPS: cerca de ${Math.round(p.precisao)} m`);
     mapa.setView([p.lat, p.lon], 16);
     if (document.activeElement === campo) campo.select();
   } catch (erro) { avisar(erro.message); }
@@ -211,11 +232,46 @@ mapa.on('click', () => $('historico').replaceChildren());
 
 // Botão da estrada: vai direto para a pesquisa
 $('buscar').addEventListener('click', () => {
+  abrirBusca();
   limpar();
   $('destino').value = '';
   delete escolhidos.destino;
   $('destino').focus();
   mostrarHistorico();
+});
+
+// Tela de pesquisa sem o mapa
+function abrirBusca() {
+  document.body.classList.add('cheio');
+  $('rota').append($('aviso'));
+}
+function fecharBusca() {
+  document.body.classList.remove('cheio');
+  document.body.append($('aviso'));
+  $('ajustar').hidden = !escolhidos.origem?.gps;
+}
+['origem', 'destino'].forEach((id) => $(id).addEventListener('focus', abrirBusca));
+$('voltar').addEventListener('click', () => { limpar(); $('historico').replaceChildren(); document.activeElement.blur(); avisar(''); fecharBusca(); });
+
+// Pino que você arrasta para corrigir a saída
+let pino;
+$('ajustar').addEventListener('click', () => {
+  const p = escolhidos.origem;
+  if (!p) return;
+  fecharBusca();
+  if (pino) pino.remove();
+  pino = L.marker([p.lat, p.lon], { draggable: true }).addTo(mapa);
+  mapa.setView([p.lat, p.lon], 18);
+  avisar('Arraste o pino até o lugar certo.');
+  pino.on('dragend', async () => {
+    const { lat, lng } = pino.getLatLng();
+    const novo = { lat, lon: lng, gps: true };
+    escolhidos.origem = novo;
+    const texto = await enderecoDe(novo);
+    if (escolhidos.origem !== novo) return;
+    $('origem').value = texto;
+    avisar('Saída ajustada: ' + texto);
+  });
 });
 
 let eu;
@@ -242,9 +298,11 @@ $('rota').addEventListener('submit', async (e) => {
     if (dados.code !== 'Ok') throw new Error('Não achei um caminho entre esses pontos.');
     const rota = dados.routes[0];
     camada.clearLayers();
+    if (pino) pino.remove();
+    document.activeElement.blur();
+    fecharBusca();
     $('historico').replaceChildren();
     guardar({ texto: $('destino').value, lat: b.lat, lon: b.lon });
-    L.geoJSON(rota.geometry, { style: { color: '#fff', weight: 11, opacity: 1 } }).addTo(camada);
     const linha = L.geoJSON(rota.geometry, { style: { color: '#0a6cff', weight: 7, opacity: 1 } }).addTo(camada);
     L.marker([a.lat, a.lon]).bindPopup('Saída').addTo(camada);
     L.marker([b.lat, b.lon]).bindPopup('Destino').addTo(camada);
