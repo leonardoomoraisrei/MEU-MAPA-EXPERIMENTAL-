@@ -57,6 +57,9 @@
   #buscar { position:fixed; right:14px; bottom:calc(100px + env(safe-area-inset-bottom)); z-index:1000; width:54px; height:54px; padding:0; border-radius:50%; display:grid; place-items:center; box-shadow:0 6px 20px rgba(0,0,0,.3); }
   body.rota #buscar { bottom:calc(240px + env(safe-area-inset-bottom)); }
   body.cheio #buscar { display:none; }
+  /* na tela de pesquisa a lista aparece inteira; a tela toda é que rola */
+  body.cheio form { grid-auto-rows:max-content; }
+  body.cheio #historico, body.cheio #opcoes { max-height:none; overflow:visible; }
 </style>
 </head>
 <body>
