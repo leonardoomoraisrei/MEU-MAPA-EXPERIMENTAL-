@@ -6,10 +6,11 @@
 <title>MAPSZURE</title>
 <meta name="apple-mobile-web-app-title" content="MAPSZURE">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css">
 <style>
+  .leaflet-container { background:#252d3b; }
   :root { --fundo:rgba(255,255,255,.88); --campo:#eef0f6; --texto:#14162b; --cor:#5b4bff; --cor2:#00b8d9; color-scheme:light dark; }
-  @media (prefers-color-scheme: dark) { :root { --fundo:rgba(20,22,40,.88); --campo:#262944; --texto:#f1f2ff; }
-    .leaflet-tile { filter:invert(1) hue-rotate(180deg) brightness(.95) contrast(.9); } }
+  @media (prefers-color-scheme: dark) { :root { --fundo:rgba(20,22,40,.88); --campo:#262944; --texto:#f1f2ff; } }
   html, body { height:100%; margin:0; font-family:-apple-system,system-ui,sans-serif; color:var(--texto); }
   #mapa { position:fixed; inset:0; }
   form, #aviso { position:fixed; left:12px; right:12px; z-index:1000; background:var(--fundo); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); border-radius:22px; box-shadow:0 8px 30px rgba(0,0,0,.22); }
@@ -23,7 +24,11 @@
   #aviso:empty, #opcoes:empty { display:none; }
   #opcoes { max-height:30vh; overflow:auto; }
   #opcoes button { display:block; width:100%; margin-bottom:6px; text-align:left; font-weight:500; background:var(--campo); color:var(--texto); }
-  #aqui { position:fixed; right:14px; bottom:calc(100px + env(safe-area-inset-bottom)); z-index:1000; width:54px; height:54px; padding:0; border-radius:50%; font-size:26px; box-shadow:0 6px 20px rgba(0,0,0,.3); }
+  #aqui { position:fixed; right:14px; bottom:calc(166px + env(safe-area-inset-bottom)); z-index:1000; width:54px; height:54px; padding:0; border-radius:50%; font-size:26px; box-shadow:0 6px 20px rgba(0,0,0,.3); }
+  #buscar { position:fixed; right:14px; bottom:calc(100px + env(safe-area-inset-bottom)); z-index:1000; width:54px; height:54px; padding:0; border-radius:50%; display:grid; place-items:center; box-shadow:0 6px 20px rgba(0,0,0,.3); }
+  #historico { max-height:28vh; overflow:auto; }
+  #historico:empty { display:none; }
+  #historico button { display:block; width:100%; margin-bottom:6px; text-align:left; font-weight:500; background:var(--campo); color:var(--texto); }
 </style>
 </head>
 <body>
@@ -32,16 +37,49 @@
   <input id="origem" autocomplete="off" placeholder="Saída: minha localização" aria-label="Saída (vazio usa sua localização)">
   <input id="destino" autocomplete="off" placeholder="Para onde vamos?" aria-label="Destino" required>
   <button>Traçar rota</button>
+  <div id="historico"></div>
 </form>
 <p id="aviso" role="status"></p>
 <div id="opcoes"></div>
 <div id="mapa"></div>
+<button id="buscar" type="button" aria-label="Pesquisar destino"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-linecap="round"><path d="M5 22C5 14 19 15 14 2" stroke-width="7"/><path d="M5 22C5 14 19 15 14 2" stroke="#0a6cff" stroke-width="1.4" stroke-dasharray="2.5 3"/></svg></button>
 <button id="aqui" type="button" aria-label="Onde estou">◎</button>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
 <script>
-const mapa = L.map('mapa', { zoomControl: false }).setView([-29.168, -51.179], 13);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(mapa);
+const mapa = L.map('mapa', { zoomControl: false, maxZoom: 19 }).setView([-29.168, -51.179], 13);
+// ===== Cores do mapa (mude aqui) =====
+const COR = { chao:'#252d3b', agua:'#23467a', parque:'#27564a', predio:'#2e394c',
+  rua:'#46566e', avenida:'#667a96', rodovia:'#8695ab', texto:'#e3ebf7', contorno:'#1b212c' };
+
+const via = (id, classes, cor, fino, grosso) => ({ id, type:'line', source:'mapa', 'source-layer':'transportation',
+  filter:['match', ['get','class'], classes, true, false],
+  layout:{ 'line-cap':'round', 'line-join':'round' },
+  paint:{ 'line-color':cor, 'line-width':['interpolate', ['exponential',1.5], ['zoom'], 8, fino, 18, grosso] } });
+const area = (id, camada, cor) => ({ id, type:'fill', source:'mapa', 'source-layer':camada, paint:{ 'fill-color':cor } });
+const nome = (id, camada, campo, tamanho, extra) => ({ id, type:'symbol', source:'mapa', 'source-layer':camada,
+  layout:{ 'text-field':['get', campo], 'text-font':['Noto Sans Regular'], 'text-size':tamanho, ...extra },
+  paint:{ 'text-color':COR.texto, 'text-halo-color':COR.contorno, 'text-halo-width':1.5 } });
+
+L.maplibreGL({ style: { version:8,
+  glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  sources:{ mapa:{ type:'vector', url:'https://tiles.openfreemap.org/planet' } },
+  layers:[
+    { id:'chao', type:'background', paint:{ 'background-color':COR.chao } },
+    area('parque', 'park', COR.parque),
+    area('agua', 'water', COR.agua),
+    { id:'rio', type:'line', source:'mapa', 'source-layer':'waterway', paint:{ 'line-color':COR.agua, 'line-width':2 } },
+    area('predio', 'building', COR.predio),
+    via('rua', ['minor','service','track'], COR.rua, .3, 12),
+    via('media', ['secondary','tertiary'], COR.avenida, .8, 18),
+    via('rodovia', ['motorway','trunk','primary'], COR.rodovia, 2, 26),
+    nome('nome-rua', 'transportation_name', 'name', 12, { 'symbol-placement':'line' }),
+    nome('numero-br', 'transportation_name', 'ref', 11, { 'symbol-placement':'line', 'symbol-spacing':300, 'text-rotation-alignment':'viewport' }),
+    nome('cidade', 'place', 'name', 14, {})
+  ] } }).addTo(mapa);
+mapa.attributionControl.addAttribution('OpenFreeMap &copy; OpenMapTiles &copy; OpenStreetMap');
 
 const $ = (id) => document.getElementById(id);
 const escolhidos = {};              // lugares já escolhidos na lista
@@ -105,21 +143,79 @@ async function sugerir(id) {
   espera = setTimeout(() => sugerir(id).catch((e) => avisar(e.message)), 400);
 }));
 
-// Ao tocar na saída, puxa sua localização atual
-const MINHA = 'Minha localização';
+// Ao tocar na saída, puxa sua localização e mostra a rua
+async function enderecoDe(p) {
+  try {
+    const d = await pedir(`https://photon.komoot.io/reverse?lat=${p.lat}&lon=${p.lon}`);
+    const e = d.features[0].properties;
+    const rua = [e.street || e.name, e.housenumber].filter(Boolean).join(', ');
+    return [rua, e.district, e.city].filter(Boolean).join(' - ') || 'Minha localização';
+  } catch { return 'Minha localização'; }
+}
+
 $('origem').addEventListener('focus', async () => {
   const campo = $('origem');
-  if (campo.value && campo.value !== MINHA) return;   // você escreveu outro lugar
+  const podeTrocar = () => !campo.value || escolhidos.origem?.gps;
+  if (!podeTrocar()) return;                 // você escreveu outro lugar
   avisar('Pegando sua localização...');
   try {
     const p = await minhaLocalizacao();
-    if (campo.value && campo.value !== MINHA) return; // começou a digitar antes
-    campo.value = MINHA;
-    escolhidos.origem = p;
+    const texto = await enderecoDe(p);
+    if (!podeTrocar()) return;               // começou a digitar antes
+    campo.value = texto;
+    escolhidos.origem = { ...p, gps: true };
     avisar('');
-    mapa.setView([p.lat, p.lon], 15);
-    if (document.activeElement === campo) campo.select(); // é só digitar pra trocar
+    mapa.setView([p.lat, p.lon], 16);
+    if (document.activeElement === campo) campo.select();
   } catch (erro) { avisar(erro.message); }
+});
+
+// Histórico (fica salvo só no seu celular)
+function lerHistorico() {
+  try { return JSON.parse(localStorage.getItem('mapszure-historico')) || []; } catch { return []; }
+}
+function guardar(item) {
+  const lista = [item, ...lerHistorico().filter((x) => x.texto !== item.texto)].slice(0, 5);
+  try { localStorage.setItem('mapszure-historico', JSON.stringify(lista)); } catch {}
+}
+function botao(texto, acao) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = texto;
+  b.onclick = acao;
+  return b;
+}
+function mostrarHistorico() {
+  const lista = lerHistorico();
+  if (!lista.length) return $('historico').replaceChildren();
+  $('historico').replaceChildren(
+    ...lista.map((item) => botao('🕘 ' + item.texto, () => {
+      limpar();
+      $('destino').value = item.texto;
+      escolhidos.destino = { lat: item.lat, lon: item.lon };
+      $('destino').blur();
+      $('rota').requestSubmit();
+    })),
+    botao('Limpar histórico', () => {
+      try { localStorage.removeItem('mapszure-historico'); } catch {}
+      mostrarHistorico();
+    })
+  );
+}
+$('destino').addEventListener('focus', () => { if (!$('destino').value) mostrarHistorico(); });
+$('destino').addEventListener('input', () => {
+  if ($('destino').value) $('historico').replaceChildren(); else mostrarHistorico();
+});
+$('origem').addEventListener('focus', () => $('historico').replaceChildren());
+mapa.on('click', () => $('historico').replaceChildren());
+
+// Botão da estrada: vai direto para a pesquisa
+$('buscar').addEventListener('click', () => {
+  limpar();
+  $('destino').value = '';
+  delete escolhidos.destino;
+  $('destino').focus();
+  mostrarHistorico();
 });
 
 let eu;
@@ -146,7 +242,10 @@ $('rota').addEventListener('submit', async (e) => {
     if (dados.code !== 'Ok') throw new Error('Não achei um caminho entre esses pontos.');
     const rota = dados.routes[0];
     camada.clearLayers();
-    const linha = L.geoJSON(rota.geometry, { style: { color: '#5b4bff', weight: 7 } }).addTo(camada);
+    $('historico').replaceChildren();
+    guardar({ texto: $('destino').value, lat: b.lat, lon: b.lon });
+    L.geoJSON(rota.geometry, { style: { color: '#fff', weight: 11, opacity: 1 } }).addTo(camada);
+    const linha = L.geoJSON(rota.geometry, { style: { color: '#0a6cff', weight: 7, opacity: 1 } }).addTo(camada);
     L.marker([a.lat, a.lon]).bindPopup('Saída').addTo(camada);
     L.marker([b.lat, b.lon]).bindPopup('Destino').addTo(camada);
     mapa.invalidateSize();
