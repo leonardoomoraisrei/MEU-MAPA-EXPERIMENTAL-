@@ -110,6 +110,20 @@
   .cab { display:flex; justify-content:space-between; align-items:center; font-size:20px; }
   .grupo { display:flex; gap:8px; } .grupo button { flex:1; background:#262944; } .grupo button.sel { background:#0a6cff; }
   #config[hidden], #painel-marcar[hidden], #placa[hidden] { display:none; }
+  #config { display:block; background:#10121f; color:#fff; overflow:auto; }
+  #config section { display:flex; flex-direction:column; gap:12px; padding:calc(16px + env(safe-area-inset-top)) 16px 40px; }
+  #config section[hidden], #config[hidden] { display:none; }
+  #config .cab { justify-content:space-between; gap:14px; margin-bottom:8px; font-size:24px; }
+  #config .cab button { background:#262944; font-size:15px; padding:10px 14px; }
+  #config p { margin:6px 0 0; opacity:.7; font-size:14px; }
+  .item { display:flex; align-items:center; gap:14px; text-align:left; background:#1d2037; padding:20px 18px; border-radius:20px; font-size:17px; }
+  .item span { font-size:26px; } .item i { margin-left:auto; font-style:normal; font-size:26px; opacity:.5; }
+  .grade { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .grade button { height:110px; background:#1d2037; border:3px solid transparent; display:grid; place-items:center; }
+  .grade button.sel { border-color:#0a6cff; background:#232b55; }
+  #volume { width:100%; accent-color:#0a6cff; }
+  .alerta-pino { background:none; border:0; }
+  #nav-alerta svg { vertical-align:middle; margin-right:8px; }
 </style>
 </head>
 <body>
@@ -131,11 +145,7 @@
     <button id="voz" type="button" aria-label="Som">🔊</button>
     <button class="engrenagem" type="button" aria-label="Opções">⚙️</button>
     <button id="bussola" type="button" aria-label="Girar mapa">🧭</button>
-    <button id="mais" type="button" aria-label="Aproximar">+</button>
-    <button id="menos" type="button" aria-label="Afastar">−</button>
-    <button id="avisar" type="button" aria-label="Marcar alerta">⚠️</button>
   </div>
-  <div id="painel-marcar" hidden><button type="button" data-marca="radar">📷 Radar</button><button type="button" data-marca="policia">👮 Polícia</button><button type="button" data-marca="buraco">🕳️ Buraco</button><button type="button" data-marca="curva">↩️ Curva forte</button></div>
   <div id="velocidade"><b id="nav-vel">0</b><small>km/h</small></div>
   <div id="placa" hidden></div>
   <button id="centralizar" type="button" hidden>Centralizar</button>
@@ -147,14 +157,17 @@
 </div>
 <button id="opcoes-inicio" class="engrenagem" type="button" aria-label="Opções">⚙️</button>
 <div id="config" hidden>
-  <div class="folha">
-    <div class="cab"><b>Opções</b><button id="fechar-config" type="button">Pronto</button></div>
-    <p>Voz</p><div class="grupo"><button type="button" data-op="genero" data-v="f">Feminina</button><button type="button" data-op="genero" data-v="m">Masculina</button></div>
-    <select id="vozes" aria-label="Voz do aparelho"></select>
-    <button id="testar" type="button">▶ Testar voz</button>
-    <p>O que ouvir</p><div class="grupo"><button type="button" data-op="modo" data-v="tudo">Curvas e alertas</button><button type="button" data-op="modo" data-v="alertas">Só alertas</button></div>
-    <p>Seu ícone</p><div class="grupo"><button type="button" data-op="icone" data-v="seta"></button><button type="button" data-op="icone" data-v="carro"></button><button type="button" data-op="icone" data-v="carrinho"></button><button type="button" data-op="icone" data-v="moto"></button></div>
-  </div>
+<section id="pg-menu"><div class="cab"><b>Opções</b><button id="fechar-config" type="button">Pronto</button></div>
+  <button type="button" class="item" data-pg="voz"><span>🗣️</span>Voz da navegação<i>›</i></button>
+  <button type="button" class="item" data-pg="volume"><span>🔊</span>Volume<i>›</i></button>
+  <button type="button" class="item" data-pg="icone"><span>🚗</span>Ícone de navegação<i>›</i></button></section>
+<section id="pg-voz" hidden><div class="cab"><button type="button" class="volta">‹ Voltar</button><b>Voz</b></div><p>Tipo</p><div class="grupo"><button type="button" data-op="genero" data-v="f">Feminina</button><button type="button" data-op="genero" data-v="m">Masculina</button></div>
+<p>Voz do aparelho</p><select id="vozes" aria-label="Voz do aparelho"></select>
+<p>O que ouvir</p><div class="grupo"><button type="button" data-op="modo" data-v="tudo">Curvas e alertas</button><button type="button" data-op="modo" data-v="alertas">Só alertas</button></div>
+<button id="testar" type="button">▶ Testar voz</button></section>
+<section id="pg-volume" hidden><div class="cab"><button type="button" class="volta">‹ Voltar</button><b>Volume</b></div><p>Volume da voz: <b id="vol-num"></b></p><input id="volume" type="range" min="0" max="1" step="0.1">
+<p>No iPhone, os botões laterais também mudam o volume.</p><button id="testar-vol" type="button">▶ Ouvir</button></section>
+<section id="pg-icone" hidden><div class="cab"><button type="button" class="volta">‹ Voltar</button><b>Ícone</b></div><div class="grade"><button type="button" data-op="icone" data-v="seta"></button><button type="button" data-op="icone" data-v="carro"></button><button type="button" data-op="icone" data-v="carrinho"></button><button type="button" data-op="icone" data-v="moto"></button></div></section>
 </div>
 <button id="buscar" type="button" aria-label="Pesquisar destino"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-linecap="round"><path d="M5 22C5 14 19 15 14 2" stroke-width="7"/><path d="M5 22C5 14 19 15 14 2" stroke="#0a6cff" stroke-width="1.4" stroke-dasharray="2.5 3"/></svg></button>
 <button id="aqui" type="button" aria-label="Onde estou">◎</button>
@@ -514,7 +527,7 @@ $('aqui').addEventListener('click', async () => {
 let nav = null;
 const ler = (k, padrao) => { try { return JSON.parse(localStorage.getItem('mapszure-' + k)) ?? padrao; } catch { return padrao; } };
 const salvar = (k, v) => { try { localStorage.setItem('mapszure-' + k, JSON.stringify(v)); } catch {} };
-const opc = { som: true, genero: 'f', voz: '', modo: 'tudo', icone: 'seta', ...ler('opcoes', {}) };
+const opc = { som: true, genero: 'f', volume: 1, voz: '', modo: 'tudo', icone: 'seta', ...ler('opcoes', {}) };
 
 // ----- Voz -----
 const vozesPt = () => (window.speechSynthesis?.getVoices() || []).filter((v) => v.lang.toLowerCase().startsWith('pt'));
@@ -529,15 +542,16 @@ function falar(texto, alerta = true, teste = false) {
   f.lang = voz?.lang || 'pt-BR';
   if (voz) f.voice = voz;
   if (opc.genero === 'm' && !(voz && MASC.test(voz.name))) f.pitch = 0.6; // sem voz masculina: engrossa
+  f.volume = opc.volume;
   s.resume();
   s.speak(f);
 }
 
 // ----- Alertas: radares do OpenStreetMap e suas marcações -----
-const TIPOS = { radar: ['📷', 'radar'], policia: ['👮', 'polícia'], buraco: ['🕳️', 'buraco'], curva: ['↩️', 'curva forte'] };
+const TIPOS = { radar: ['<svg viewBox="0 0 40 40" width="34" height="34"><circle cx="20" cy="20" r="17" fill="#fff" stroke="#e5484d" stroke-width="4"/><rect x="10" y="14" width="20" height="13" rx="3" fill="#171a2b"/><rect x="15" y="11" width="8" height="4" fill="#171a2b"/><circle cx="20" cy="20.5" r="4.5" fill="#00b4d8" stroke="#fff" stroke-width="1.5"/></svg>', 'radar'], policia: ['👮', 'polícia'], buraco: ['🕳️', 'buraco'], curva: ['↩️', 'curva forte'] };
 const conhecidos = new Map();
 const pinos = L.layerGroup().addTo(mapa);
-const marcas = () => ler('marcas', []).filter((m) => m.tipo !== 'policia' || Date.now() - m.quando < 3 * 3600e3);
+const marcas = () => [];
 function desenharPinos() {
   pinos.clearLayers();
   [...conhecidos.values(), ...marcas()].forEach((a) =>
@@ -585,7 +599,7 @@ function alertar(andado) {
   if (!a) return;
   const falta = a.andado - andado, [icone, nome] = TIPOS[a.tipo];
   const limite = a.limite ? ` Limite de ${a.limite}.` : '';
-  $('nav-alerta').textContent = `${icone} ${nome[0].toUpperCase() + nome.slice(1)} em ${metros(falta)}.${limite}`;
+  $('nav-alerta').innerHTML = `${icone} ${nome[0].toUpperCase() + nome.slice(1)} em ${metros(falta)}.${limite}`;
   const fase = falta <= 60 ? 50 : 200, chave = a.tipo + Math.round(a.andado) + '-' + fase;
   if (!nav.ditos.has(chave)) { nav.ditos.add(chave); falar(`Atenção, ${nome} em ${fase} metros.${limite}`); }
 }
@@ -709,7 +723,7 @@ async function recalcular(p) {
 
 // ----- Giro do mapa -----
 function girar() {
-  if (!nav?.girando) return;
+  if (!nav?.girando || !nav.seguir) return;
   nav.angulo += (((nav.rumo || 0) - nav.angulo) % 360 + 540) % 360 - 180;
   $('mapa').style.transform = `rotate(${-nav.angulo}deg)`;
 }
@@ -731,6 +745,20 @@ function modoMapa(girando) {
   if (nav?.ultimo) mapa.setView(nav.ultimo.p, mapa.getZoom(), { animate: false });
   girar();
 }
+let dedo = null;
+$('mapa').addEventListener('touchmove', (e) => {
+  if (!nav?.girando) return;
+  if (e.touches.length !== 1) { dedo = null; return; }
+  const t = e.touches[0];
+  if (dedo) {
+    const dx = t.clientX - dedo.x, dy = t.clientY - dedo.y, a = nav.angulo * Math.PI / 180;
+    nav.seguir = false;
+    $('centralizar').hidden = false;
+    mapa.panBy([-(dx * Math.cos(a) - dy * Math.sin(a)), -(dx * Math.sin(a) + dy * Math.cos(a))], { animate: false });
+  }
+  dedo = { x: t.clientX, y: t.clientY };
+}, { passive: true });
+['touchend', 'touchcancel'].forEach((n) => $('mapa').addEventListener(n, () => { dedo = null; }));
 $('mapa').addEventListener('touchstart', () => { if (nav) nav.tocando = true; }, { passive: true });
 $('mapa').addEventListener('touchend', (e) => { if (nav && !e.touches.length) nav.tocando = false; });
 
@@ -771,24 +799,10 @@ $('sair').addEventListener('click', () => {
 const somNaTela = () => { $('voz').textContent = opc.som ? '🔊' : '🔇'; };
 $('voz').addEventListener('click', () => { opc.som = !opc.som; salvar('opcoes', opc); somNaTela(); if (opc.som) falar('Som ligado.'); else window.speechSynthesis?.cancel(); });
 somNaTela();
-$('mais').addEventListener('click', () => mapa.zoomIn(1, { animate: false }));
-$('menos').addEventListener('click', () => mapa.zoomOut(1, { animate: false }));
-$('centralizar').addEventListener('click', () => { nav.seguir = true; $('centralizar').hidden = true; if (nav.ultimo) mapa.setView(nav.ultimo.p, 17.5); });
+$('centralizar').addEventListener('click', () => { nav.seguir = true; $('centralizar').hidden = true; if (nav.ultimo) mapa.setView(nav.ultimo.p, 17.5); girar(); });
 $('bussola').addEventListener('click', () => { nav.seguir = true; $('centralizar').hidden = true; modoMapa(!nav.girando); });
 mapa.on('dragstart', () => { if (nav) { nav.seguir = false; $('centralizar').hidden = false; } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) manterTelaAcesa(); });
-
-// marcar um alerta onde você está
-$('avisar').addEventListener('click', () => { $('painel-marcar').hidden = !$('painel-marcar').hidden; });
-document.querySelectorAll('[data-marca]').forEach((b) => b.addEventListener('click', () => {
-  $('painel-marcar').hidden = true;
-  if (!nav.ultimo) return;
-  const { lat, lng } = nav.ultimo.p;
-  salvar('marcas', [...marcas(), { tipo: b.dataset.marca, lat, lon: lng, quando: Date.now() }]);
-  desenharPinos();
-  prepararAlertas();
-  nav.ditos.add(b.dataset.marca + Math.round(naRota(nav.ultimo.p).andado) + '-50');
-}));
 
 // opções (engrenagem)
 function marcarEscolhas() {
@@ -798,8 +812,15 @@ function listarVozes() {
   $('vozes').replaceChildren(new Option('Automática', ''), ...vozesPt().map((v) => new Option(v.name, v.name, false, v.name === opc.voz)));
 }
 window.speechSynthesis?.addEventListener('voiceschanged', listarVozes);
-document.querySelectorAll('.engrenagem').forEach((b) => b.addEventListener('click', () => { listarVozes(); marcarEscolhas(); $('config').hidden = false; }));
+document.querySelectorAll('.engrenagem').forEach((b) => b.addEventListener('click', () => { listarVozes(); marcarEscolhas(); pagina('menu'); $('config').hidden = false; }));
 $('fechar-config').addEventListener('click', () => { $('config').hidden = true; });
+function pagina(nome) { document.querySelectorAll('#config section').forEach((x) => { x.hidden = x.id !== 'pg-' + nome; }); }
+document.querySelectorAll('[data-pg]').forEach((b) => b.addEventListener('click', () => pagina(b.dataset.pg)));
+document.querySelectorAll('.volta').forEach((b) => b.addEventListener('click', () => pagina('menu')));
+const mostrarVolume = () => { $('volume').value = opc.volume; $('vol-num').textContent = Math.round(opc.volume * 100) + '%'; };
+$('volume').addEventListener('input', () => { opc.volume = +$('volume').value; salvar('opcoes', opc); mostrarVolume(); });
+$('testar-vol').addEventListener('click', () => falar('Esse é o volume.', true, true));
+mostrarVolume();
 document.querySelectorAll('[data-op]').forEach((b) => b.addEventListener('click', () => {
   opc[b.dataset.op] = b.dataset.v;
   if (b.dataset.op === 'genero') { opc.voz = ''; $('vozes').value = ''; }
