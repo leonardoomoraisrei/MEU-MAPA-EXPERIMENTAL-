@@ -88,6 +88,28 @@
   #creditos { position:fixed; z-index:1000; left:0; right:0; bottom:calc(6px + env(safe-area-inset-bottom)); text-align:center; font-size:10px; color:#333; }
   #velocidade.acima { border-color:#e5484d; background:#e5484d; }
   .radar { font-size:24px; }
+  /* navegação nova */
+  #nav-topo { display:flex; align-items:center; gap:14px; background:linear-gradient(135deg,#1b1f3b,#2b2378); }
+  #nav-topo small { font-size:26px; white-space:nowrap; } #nav-topo strong { font-size:17px; }
+  .lado { position:fixed; z-index:1000; right:12px; top:calc(150px + env(safe-area-inset-top)); display:grid; gap:8px; }
+  .lado button, #opcoes-inicio { width:48px; height:48px; padding:0; border-radius:16px; background:rgba(23,26,43,.92); color:#fff; font-size:22px; box-shadow:0 6px 18px rgba(0,0,0,.25); }
+  #bussola { position:static; }
+  #nav-alerta { top:calc(120px + env(safe-area-inset-top)); right:72px; }
+  #velocidade { width:84px; height:84px; border:5px solid #00b4d8; bottom:calc(150px + env(safe-area-inset-bottom)); }
+  #velocidade.acima { background:#e5484d; border-color:#fff; }
+  #placa { position:fixed; z-index:1000; left:80px; bottom:calc(210px + env(safe-area-inset-bottom)); width:44px; height:44px; border-radius:50%; background:#fff; color:#111; border:5px solid #e5484d; display:grid; place-items:center; font-weight:800; }
+  #centralizar { left:110px; right:auto; bottom:calc(150px + env(safe-area-inset-bottom)); }
+  #painel-marcar { position:fixed; z-index:1002; left:12px; right:72px; top:calc(190px + env(safe-area-inset-top)); display:grid; gap:8px; }
+  .alerta-pino { font-size:24px; }
+  #opcoes-inicio { position:fixed; z-index:1000; right:17px; bottom:calc(232px + env(safe-area-inset-bottom)); }
+  body.rota #opcoes-inicio { bottom:calc(372px + env(safe-area-inset-bottom)); }
+  body.nav #opcoes-inicio, body.cheio #opcoes-inicio, body.digitando #opcoes-inicio { display:none; }
+  #config { position:fixed; inset:0; z-index:2000; background:rgba(0,0,0,.45); display:flex; align-items:flex-end; }
+  .folha { width:100%; box-sizing:border-box; max-height:85%; overflow:auto; background:#171a2b; color:#fff; border-radius:26px 26px 0 0; padding:18px 16px calc(24px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:10px; }
+  .folha p { margin:6px 0 0; opacity:.7; font-size:13px; }
+  .cab { display:flex; justify-content:space-between; align-items:center; font-size:20px; }
+  .grupo { display:flex; gap:8px; } .grupo button { flex:1; background:#262944; } .grupo button.sel { background:#0a6cff; }
+  #config[hidden], #painel-marcar[hidden], #placa[hidden] { display:none; }
 </style>
 </head>
 <body>
@@ -103,19 +125,35 @@
 <div id="mapa"></div>
 <div id="cartao" hidden></div>
 <div id="nav" hidden>
-  <div id="nav-topo"><small id="nav-dist"></small><strong id="nav-texto">Aguardando o GPS...</strong></div>
+  <div id="nav-topo"><small id="nav-dist"></small><strong id="nav-texto"></strong></div>
   <div id="nav-alerta" hidden></div>
-  <button id="bussola" type="button" aria-label="Girar o mapa ou deixar o norte para cima">🧭</button>
-  <div id="painel-voz" hidden><label for="vozes">Voz</label><select id="vozes"></select>
-    <button id="silenciar" type="button">Silenciar</button></div>
-  <small id="creditos">© OpenStreetMap · OpenMapTiles · OpenFreeMap</small>
+  <div class="lado">
+    <button id="voz" type="button" aria-label="Som">🔊</button>
+    <button class="engrenagem" type="button" aria-label="Opções">⚙️</button>
+    <button id="bussola" type="button" aria-label="Girar mapa">🧭</button>
+    <button id="mais" type="button" aria-label="Aproximar">+</button>
+    <button id="menos" type="button" aria-label="Afastar">−</button>
+    <button id="avisar" type="button" aria-label="Marcar alerta">⚠️</button>
+  </div>
+  <div id="painel-marcar" hidden><button type="button" data-marca="radar">📷 Radar</button><button type="button" data-marca="policia">👮 Polícia</button><button type="button" data-marca="buraco">🕳️ Buraco</button><button type="button" data-marca="curva">↩️ Curva forte</button></div>
   <div id="velocidade"><b id="nav-vel">0</b><small>km/h</small></div>
+  <div id="placa" hidden></div>
   <button id="centralizar" type="button" hidden>Centralizar</button>
+  <small id="creditos">© OpenStreetMap · OpenMapTiles · OpenFreeMap</small>
   <div id="nav-baixo">
-    <div id="progresso"><i></i><span>🚗</span></div>
-    <div class="resumo"><div><b id="nav-resta"></b><small id="nav-chega"></small></div>
-      <button id="voz" type="button" aria-label="Voz">🔊</button>
-      <button id="sair" type="button">Sair</button></div>
+    <div id="progresso"><i></i></div>
+    <div class="resumo"><div><b id="nav-resta"></b><small id="nav-chega"></small></div><button id="sair" type="button">Sair</button></div>
+  </div>
+</div>
+<button id="opcoes-inicio" class="engrenagem" type="button" aria-label="Opções">⚙️</button>
+<div id="config" hidden>
+  <div class="folha">
+    <div class="cab"><b>Opções</b><button id="fechar-config" type="button">Pronto</button></div>
+    <p>Voz</p><div class="grupo"><button type="button" data-op="genero" data-v="f">Feminina</button><button type="button" data-op="genero" data-v="m">Masculina</button></div>
+    <select id="vozes" aria-label="Voz do aparelho"></select>
+    <button id="testar" type="button">▶ Testar voz</button>
+    <p>O que ouvir</p><div class="grupo"><button type="button" data-op="modo" data-v="tudo">Curvas e alertas</button><button type="button" data-op="modo" data-v="alertas">Só alertas</button></div>
+    <p>Seu ícone</p><div class="grupo"><button type="button" data-op="icone" data-v="seta"></button><button type="button" data-op="icone" data-v="carro"></button><button type="button" data-op="icone" data-v="carrinho"></button><button type="button" data-op="icone" data-v="moto"></button></div>
   </div>
 </div>
 <button id="buscar" type="button" aria-label="Pesquisar destino"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-linecap="round"><path d="M5 22C5 14 19 15 14 2" stroke-width="7"/><path d="M5 22C5 14 19 15 14 2" stroke="#0a6cff" stroke-width="1.4" stroke-dasharray="2.5 3"/></svg></button>
@@ -474,29 +512,109 @@ $('aqui').addEventListener('click', async () => {
 
 // ===== Modo navegação =====
 let nav = null;
+const ler = (k, padrao) => { try { return JSON.parse(localStorage.getItem('mapszure-' + k)) ?? padrao; } catch { return padrao; } };
+const salvar = (k, v) => { try { localStorage.setItem('mapszure-' + k, JSON.stringify(v)); } catch {} };
+const opc = { som: true, genero: 'f', voz: '', modo: 'tudo', icone: 'seta', ...ler('opcoes', {}) };
 
-function falar(texto) {
-  if (!nav?.som || !window.speechSynthesis) return;
-  speechSynthesis.cancel();
+// ----- Voz -----
+const vozesPt = () => (window.speechSynthesis?.getVoices() || []).filter((v) => v.lang.toLowerCase().startsWith('pt'));
+const MASC = /felipe|daniel|antonio|antônio|eddy|reed|rocko|grandpa|male(?!.*female)/i;
+function falar(texto, alerta = true, teste = false) {
+  const s = window.speechSynthesis;
+  if (!s || (!teste && (!opc.som || (!alerta && opc.modo === 'alertas')))) return;
+  if (s.speaking || s.pending) s.cancel();
   const f = new SpeechSynthesisUtterance(texto);
-  f.lang = 'pt-BR';
-  const escolhida = vozesPt().find((v) => v.name === vozSalva());
-  if (escolhida) f.voice = escolhida;
-  speechSynthesis.speak(f);
+  const lista = vozesPt();
+  const voz = lista.find((v) => v.name === opc.voz) || lista.find((v) => MASC.test(v.name) === (opc.genero === 'm')) || lista[0];
+  f.lang = voz?.lang || 'pt-BR';
+  if (voz) f.voice = voz;
+  if (opc.genero === 'm' && !(voz && MASC.test(voz.name))) f.pitch = 0.6; // sem voz masculina: engrossa
+  s.resume();
+  s.speak(f);
 }
 
+// ----- Alertas: radares do OpenStreetMap e suas marcações -----
+const TIPOS = { radar: ['📷', 'radar'], policia: ['👮', 'polícia'], buraco: ['🕳️', 'buraco'], curva: ['↩️', 'curva forte'] };
+const conhecidos = new Map();
+const pinos = L.layerGroup().addTo(mapa);
+const marcas = () => ler('marcas', []).filter((m) => m.tipo !== 'policia' || Date.now() - m.quando < 3 * 3600e3);
+function desenharPinos() {
+  pinos.clearLayers();
+  [...conhecidos.values(), ...marcas()].forEach((a) =>
+    L.marker([a.lat, a.lon], { icon: L.divIcon({ className: 'alerta-pino', iconSize: [30, 30], html: TIPOS[a.tipo][0] }) }).addTo(pinos));
+}
+const overpass = (q) => pedir('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent('[out:json][timeout:25];' + q));
+async function buscarRadares(caixa) {
+  try {
+    const d = await overpass(`node[highway=speed_camera](${caixa.getSouth()},${caixa.getWest()},${caixa.getNorth()},${caixa.getEast()});out;`);
+    d.elements.forEach((e) => conhecidos.set(e.id, { tipo: 'radar', lat: e.lat, lon: e.lon, limite: parseInt(e.tags?.maxspeed) || null }));
+    desenharPinos();
+    prepararAlertas();
+  } catch {}
+}
+let ultimaBusca = 0;
+mapa.on('moveend', () => {
+  if (nav || mapa.getZoom() < 12 || Date.now() - ultimaBusca < 15000) return;
+  ultimaBusca = Date.now();
+  buscarRadares(mapa.getBounds());
+});
+desenharPinos();
+
+// curva forte: a linha muda muito de direção em poucos metros
+function curvasFortes() {
+  const achadas = [], { pontos, acumulado, total } = nav;
+  const em = (d) => { let i = 1; while (i < pontos.length - 1 && acumulado[i] < d) i++; return pontos[i]; };
+  const rumo = (a, b) => Math.atan2((b.lng - a.lng) * Math.cos(a.lat * Math.PI / 180), b.lat - a.lat) * 180 / Math.PI;
+  for (let d = 40, ultima = -200; d < total - 40; d += 20) {
+    const a = em(d - 40), b = em(d), c = em(d + 40);
+    const giro = Math.abs(((rumo(b, c) - rumo(a, b)) % 360 + 540) % 360 - 180);
+    const manobra = (nav.rota.passos || []).some((p) => Math.abs(acumulado[p.i] - d) < 60);
+    if (giro > 70 && !manobra && d - ultima > 200) { achadas.push({ tipo: 'curva', andado: d }); ultima = d; }
+  }
+  return achadas;
+}
+function prepararAlertas() {
+  if (!nav) return;
+  const perto = [...conhecidos.values(), ...marcas()]
+    .map((a) => ({ ...a, ...naRota(L.latLng(a.lat, a.lon)) })).filter((a) => a.longe < 30);
+  nav.alertas = [...perto, ...nav.curvas].sort((x, y) => x.andado - y.andado);
+}
+function alertar(andado) {
+  const a = nav.alertas.find((x) => x.andado > andado && x.andado - andado <= 220);
+  $('nav-alerta').hidden = !a;
+  if (!a) return;
+  const falta = a.andado - andado, [icone, nome] = TIPOS[a.tipo];
+  const limite = a.limite ? ` Limite de ${a.limite}.` : '';
+  $('nav-alerta').textContent = `${icone} ${nome[0].toUpperCase() + nome.slice(1)} em ${metros(falta)}.${limite}`;
+  const fase = falta <= 60 ? 50 : 200, chave = a.tipo + Math.round(a.andado) + '-' + fase;
+  if (!nav.ditos.has(chave)) { nav.ditos.add(chave); falar(`Atenção, ${nome} em ${fase} metros.${limite}`); }
+}
+
+// ----- Limite da via -----
+async function limiteDaVia(p) {
+  if (nav.buscandoLimite || Date.now() - (nav.quandoLimite || 0) < 15000) return;
+  const atual = nav;
+  Object.assign(atual, { buscandoLimite: true, quandoLimite: Date.now() });
+  try {
+    const d = await overpass(`way(around:20,${p.lat},${p.lng})[highway][maxspeed];out tags 1;`);
+    atual.limite = parseInt(d.elements[0]?.tags.maxspeed) || null;
+  } catch { atual.limite = null; }
+  atual.buscandoLimite = false;
+}
+
+// ----- Rota e posição -----
 function carregarRota(rota) {
   const pontos = rota.geometry.coordinates.map(([x, y]) => L.latLng(y, x));
   const acumulado = [0];
   for (let i = 1; i < pontos.length; i++) acumulado.push(acumulado[i - 1] + mapa.distance(pontos[i - 1], pontos[i]));
-  Object.assign(nav, { rota, pontos, acumulado, total: acumulado.at(-1), fora: 0, avisado: '' });
+  Object.assign(nav, { rota, pontos, acumulado, total: acumulado.at(-1), fora: 0, avisado: '', ditos: new Set() });
+  nav.curvas = curvasFortes();
   camada.clearLayers();
-  L.polyline(pontos, { color: '#0a6cff', weight: 10, opacity: 1 }).addTo(camada);
+  L.polyline(pontos, { color: '#0a6cff', weight: 11, opacity: 1 }).addTo(camada);
   L.marker(pontos.at(-1)).addTo(camada);
-  buscarRadares();
+  prepararAlertas();
+  buscarRadares(L.latLngBounds(pontos).pad(0.02));
 }
-
-// Ponto da rota mais perto de você: quanto já andou e a que distância está
 function naRota(p) {
   const k = Math.cos(p.lat * Math.PI / 180);
   let melhor = { longe: Infinity, andado: 0 };
@@ -509,8 +627,24 @@ function naRota(p) {
   }
   return melhor;
 }
-
 const metros = (m) => m < 1000 ? Math.max(10, Math.round(m / 10) * 10) + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km';
+
+// ----- Ícone do veículo -----
+const ICONES = {
+  seta: '<path d="M23 4 39 40 23 32 7 40Z" fill="#00b4d8" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>',
+  carro: '<rect x="11" y="3" width="24" height="40" rx="10" fill="#0a6cff" stroke="#fff" stroke-width="3"/><path d="M15 14q8-5 16 0l-2 7H17ZM17 31h12l2 6q-8 3-16 0Z" fill="#cfeaff"/>',
+  moto: '<text x="23" y="34" text-anchor="middle" font-size="32">🏍️</text>',
+  carrinho: '<text x="23" y="34" text-anchor="middle" font-size="32">🚗</text>'
+};
+const desenho = (nome) => `<svg viewBox="0 0 46 46" width="46" height="46">${ICONES[nome]}</svg>`;
+function iconeVeiculo() { return L.divIcon({ className: 'seta', iconSize: [46, 46], html: desenho(opc.icone) }); }
+function virarIcone() {
+  const el = nav.seta.getElement()?.querySelector('svg');
+  if (!el) return;
+  // emoji fica sempre em pé; seta e carro apontam para onde você vai
+  const emoji = opc.icone === 'moto' || opc.icone === 'carrinho';
+  el.style.transform = `rotate(${emoji ? (nav.girando ? nav.angulo : 0) : nav.rumo || 0}deg)`;
+}
 
 function atualizar(pos) {
   if (!nav) return;
@@ -519,20 +653,24 @@ function atualizar(pos) {
   let ms = c.speed;
   if (ms == null) ms = antes ? mapa.distance(antes.p, p) / Math.max(1, (pos.timestamp - antes.t) / 1000) : 0;
   nav.ultimo = { p, t: pos.timestamp };
-  $('nav-vel').textContent = Math.round(Math.max(0, ms) * 3.6);
+  const kmh = Math.round(Math.max(0, ms) * 3.6);
+  $('nav-vel').textContent = kmh;
+  limiteDaVia(p);
+  $('placa').hidden = !nav.limite;
+  $('placa').textContent = nav.limite || '';
+  $('velocidade').classList.toggle('acima', !!nav.limite && kmh > nav.limite);
 
   if (c.heading != null && ms > 1) nav.rumo = c.heading;
   nav.seta.setLatLng(p);
-  const desenho = nav.seta.getElement()?.querySelector('svg');
-  if (desenho) desenho.style.transform = `rotate(${nav.rumo || 0}deg)`;
-  if (nav.seguir) mapa.setView(p, ms > 17 ? 16 : 17.5);
+  if (nav.seguir && !nav.tocando) mapa.setView(p, mapa.getZoom());
   girar();
+  virarIcone();
 
   const { longe, andado } = naRota(p);
   nav.fora = longe > 35 && c.accuracy < 40 ? nav.fora + 1 : 0;
   if (nav.fora >= 3) return recalcular(p);
+  alertar(andado);
 
-  alertarRadar(andado, ms * 3.6);
   const resta = Math.max(0, nav.total - andado);
   const segundos = nav.rota.duration * resta / (nav.total || 1);
   $('nav-resta').textContent = `${Math.max(1, Math.round(segundos / 60))} min · ${metros(resta)}`;
@@ -549,15 +687,14 @@ function atualizar(pos) {
   const passo = (nav.rota.passos || []).find((x) => nav.acumulado[x.i] > andado + 10);
   const falta = passo ? nav.acumulado[passo.i] - andado : resta;
   const texto = passo ? passo.texto : 'Siga a linha azul';
-  $('nav-dist').textContent = 'em ' + metros(falta);
+  $('nav-dist').textContent = metros(falta);
   $('nav-texto').textContent = texto;
   const chave = (passo?.i ?? 'x') + (falta < 60 ? 'perto' : 'longe');
   if (passo && falta < 300 && chave !== nav.avisado) {
     nav.avisado = chave;
-    falar(falta < 60 ? texto : `Em ${metros(falta).replace(' m', ' metros')}, ${texto}`);
+    falar(falta < 60 ? texto : `Em ${metros(falta).replace(' m', ' metros')}, ${texto}`, false);
   }
 }
-
 async function recalcular(p) {
   if (nav.recalculando || Date.now() - (nav.quando || 0) < 8000) return;
   const atual = nav;
@@ -570,103 +707,54 @@ async function recalcular(p) {
   atual.recalculando = false;
 }
 
-// Radares cadastrados no OpenStreetMap (a lista pode estar incompleta)
-async function buscarRadares() {
-  const atual = nav, rota = nav.rota;
-  atual.radares = [];
-  const caixa = L.latLngBounds(atual.pontos).pad(0.02);
-  const q = `[out:json][timeout:20];node[highway=speed_camera](${caixa.getSouth()},${caixa.getWest()},${caixa.getNorth()},${caixa.getEast()});out;`;
-  try {
-    const d = await pedir('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q));
-    if (nav !== atual || atual.rota !== rota) return;
-    atual.radares = d.elements.map((e) => {
-      const onde = L.latLng(e.lat, e.lon);
-      return { onde, limite: parseInt(e.tags?.maxspeed) || null, ...naRota(onde) };
-    }).filter((r) => r.longe < 30);
-    atual.radares.forEach((r) => L.marker(r.onde, { icon: L.divIcon({ className: 'radar', iconSize: [30, 30], html: '📷' }) }).addTo(camada));
-  } catch {
-    if (nav === atual) falar('Não consegui carregar os radares.');
-  }
-}
-
-function alertarRadar(andado, kmh) {
-  const r = (nav.radares || []).filter((x) => x.andado > andado && x.andado - andado < 350).sort((x, y) => x.andado - y.andado)[0];
-  $('nav-alerta').hidden = !r;
-  $('velocidade').classList.toggle('acima', !!(r?.limite && kmh > r.limite));
-  if (!r) return;
-  const limite = r.limite ? ` Limite de ${r.limite}.` : '';
-  $('nav-alerta').textContent = `📷 Radar em ${metros(r.andado - andado)}.${limite}`;
-  if (!r.avisado) { r.avisado = true; falar('Atenção, radar à frente.' + limite); }
-}
-
-// Gira o mapa para o seu sentido ficar para cima
+// ----- Giro do mapa -----
 function girar() {
   if (!nav?.girando) return;
-  const alvo = nav.rumo || 0;
-  nav.angulo += ((alvo - nav.angulo) % 360 + 540) % 360 - 180;
+  nav.angulo += (((nav.rumo || 0) - nav.angulo) % 360 + 540) % 360 - 180;
   $('mapa').style.transform = `rotate(${-nav.angulo}deg)`;
 }
-
 function modoMapa(girando) {
   const m = $('mapa');
   if (nav) nav.girando = girando;
   if (girando) {
-    // quadrado maior que a tela, para não sobrar canto vazio ao girar
     const lado = Math.ceil(2 * Math.hypot(innerWidth / 2, innerHeight * 0.62));
     Object.assign(m.style, { width: lado + 'px', height: lado + 'px', right: 'auto', bottom: 'auto', left: (innerWidth - lado) / 2 + 'px', top: innerHeight * 0.62 - lado / 2 + 'px' });
-    mapa.dragging.disable(); mapa.touchZoom.disable(); mapa.doubleClickZoom.disable();
+    mapa.dragging.disable();
+    mapa.options.touchZoom = 'center';   // pinça continua funcionando
   } else {
-    m.removeAttribute('data-girando');
-    ['width', 'height', 'right', 'bottom', 'left', 'top', 'transform'].forEach((p) => { m.style[p] = ''; });
-    mapa.dragging.enable(); mapa.touchZoom.enable(); mapa.doubleClickZoom.enable();
+    ['width', 'height', 'right', 'bottom', 'left', 'top', 'transform'].forEach((x) => { m.style[x] = ''; });
+    mapa.dragging.enable();
+    mapa.options.touchZoom = true;
   }
+  mapa.touchZoom.enable();
   mapa.invalidateSize({ animate: false });
   if (nav?.ultimo) mapa.setView(nav.ultimo.p, mapa.getZoom(), { animate: false });
   girar();
 }
+$('mapa').addEventListener('touchstart', () => { if (nav) nav.tocando = true; }, { passive: true });
+$('mapa').addEventListener('touchend', (e) => { if (nav && !e.touches.length) nav.tocando = false; });
 
-// Vozes em português que o aparelho oferece
-function vozesPt() { return (window.speechSynthesis?.getVoices() || []).filter((v) => v.lang.toLowerCase().startsWith('pt')); }
-function vozSalva() { try { return localStorage.getItem('mapszure-voz'); } catch { return null; } }
-function listarVozes() {
-  $('vozes').replaceChildren(...vozesPt().map((v) => new Option(v.name, v.name, false, v.name === vozSalva())));
-}
-window.speechSynthesis?.addEventListener('voiceschanged', listarVozes);
-$('vozes').addEventListener('change', () => {
-  try { localStorage.setItem('mapszure-voz', $('vozes').value); } catch {}
-  falar('Essa é a nova voz.');
-});
-
-async function manterTelaAcesa() {
-  try { if (nav) nav.tela = await navigator.wakeLock.request('screen'); } catch {}
-}
+async function manterTelaAcesa() { try { if (nav) nav.tela = await navigator.wakeLock.request('screen'); } catch {} }
 
 function iniciarNavegacao(rota, destino) {
-  const icone = L.divIcon({ className: 'seta', iconSize: [46, 46], html: '<svg viewBox="0 0 46 46" width="46" height="46"><path d="M23 4 39 40 23 32 7 40Z" fill="#00b4d8" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>' });
-  nav = { destino, seguir: true, som: true };
+  nav = { destino, seguir: true, angulo: 0, alertas: [], curvas: [] };
+  try { navigator.audioSession.type = 'playback'; } catch {}
+  falar('Vamos lá.');
   carregarRota(rota);
-  nav.seta = L.marker(nav.pontos[0], { icon: icone, zIndexOffset: 1000 }).addTo(mapa);
+  nav.seta = L.marker(nav.pontos[0], { icon: iconeVeiculo(), zIndexOffset: 1000 }).addTo(mapa);
   if (eu) eu.remove();
   document.body.classList.add('nav');
   $('nav').hidden = false;
+  $('nav-alerta').hidden = true;
+  $('placa').hidden = true;
   $('nav-dist').textContent = '';
   $('nav-texto').textContent = 'Aguardando o GPS...';
-  $('voz').textContent = '🔊';
-  $('silenciar').textContent = 'Silenciar';
   mapa.setView(nav.pontos[0], 17.5);
-  nav.angulo = 0;
-  $('painel-voz').hidden = true;
-  $('nav-alerta').hidden = true;
-  $('velocidade').classList.remove('acima');
-  listarVozes();
   modoMapa(true);
-  falar('Vamos lá.');
   manterTelaAcesa();
   nav.gps = navigator.geolocation.watchPosition(atualizar,
-    () => { $('nav-texto').textContent = 'Sem sinal de GPS.'; },
-    { enableHighAccuracy: true, maximumAge: 0 });
+    () => { $('nav-texto').textContent = 'Sem sinal de GPS.'; }, { enableHighAccuracy: true, maximumAge: 0 });
 }
-
 $('sair').addEventListener('click', () => {
   navigator.geolocation.clearWatch(nav.gps);
   nav.tela?.release();
@@ -677,19 +765,54 @@ $('sair').addEventListener('click', () => {
   if (eu) eu.addTo(mapa);
   document.body.classList.remove('nav');
   $('nav').hidden = true;
-  $('centralizar').hidden = true;
 });
-$('voz').addEventListener('click', () => { listarVozes(); $('painel-voz').hidden = !$('painel-voz').hidden; });
-$('silenciar').addEventListener('click', () => {
-  nav.som = !nav.som;
-  $('voz').textContent = nav.som ? '🔊' : '🔇';
-  $('silenciar').textContent = nav.som ? 'Silenciar' : 'Ativar som';
-  if (!nav.som) window.speechSynthesis?.cancel();
-});
+
+// ----- Botões -----
+const somNaTela = () => { $('voz').textContent = opc.som ? '🔊' : '🔇'; };
+$('voz').addEventListener('click', () => { opc.som = !opc.som; salvar('opcoes', opc); somNaTela(); if (opc.som) falar('Som ligado.'); else window.speechSynthesis?.cancel(); });
+somNaTela();
+$('mais').addEventListener('click', () => mapa.zoomIn(1, { animate: false }));
+$('menos').addEventListener('click', () => mapa.zoomOut(1, { animate: false }));
+$('centralizar').addEventListener('click', () => { nav.seguir = true; $('centralizar').hidden = true; if (nav.ultimo) mapa.setView(nav.ultimo.p, 17.5); });
 $('bussola').addEventListener('click', () => { nav.seguir = true; $('centralizar').hidden = true; modoMapa(!nav.girando); });
 mapa.on('dragstart', () => { if (nav) { nav.seguir = false; $('centralizar').hidden = false; } });
-$('centralizar').addEventListener('click', () => { nav.seguir = true; $('centralizar').hidden = true; if (nav.ultimo) mapa.setView(nav.ultimo.p, 17.5); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) manterTelaAcesa(); });
+
+// marcar um alerta onde você está
+$('avisar').addEventListener('click', () => { $('painel-marcar').hidden = !$('painel-marcar').hidden; });
+document.querySelectorAll('[data-marca]').forEach((b) => b.addEventListener('click', () => {
+  $('painel-marcar').hidden = true;
+  if (!nav.ultimo) return;
+  const { lat, lng } = nav.ultimo.p;
+  salvar('marcas', [...marcas(), { tipo: b.dataset.marca, lat, lon: lng, quando: Date.now() }]);
+  desenharPinos();
+  prepararAlertas();
+  nav.ditos.add(b.dataset.marca + Math.round(naRota(nav.ultimo.p).andado) + '-50');
+}));
+
+// opções (engrenagem)
+function marcarEscolhas() {
+  document.querySelectorAll('[data-op]').forEach((b) => b.classList.toggle('sel', opc[b.dataset.op] === b.dataset.v));
+}
+function listarVozes() {
+  $('vozes').replaceChildren(new Option('Automática', ''), ...vozesPt().map((v) => new Option(v.name, v.name, false, v.name === opc.voz)));
+}
+window.speechSynthesis?.addEventListener('voiceschanged', listarVozes);
+document.querySelectorAll('.engrenagem').forEach((b) => b.addEventListener('click', () => { listarVozes(); marcarEscolhas(); $('config').hidden = false; }));
+$('fechar-config').addEventListener('click', () => { $('config').hidden = true; });
+document.querySelectorAll('[data-op]').forEach((b) => b.addEventListener('click', () => {
+  opc[b.dataset.op] = b.dataset.v;
+  if (b.dataset.op === 'genero') { opc.voz = ''; $('vozes').value = ''; }
+  salvar('opcoes', opc);
+  marcarEscolhas();
+  if (nav && b.dataset.op === 'icone') { nav.seta.setIcon(iconeVeiculo()); virarIcone(); }
+}));
+$('vozes').addEventListener('change', () => { opc.voz = $('vozes').value; salvar('opcoes', opc); });
+$('testar').addEventListener('click', () => {
+  try { navigator.audioSession.type = 'playback'; } catch {}
+  falar('Atenção, radar em 200 metros.', true, true);
+});
+document.querySelectorAll('[data-v]').forEach((b) => { if (b.dataset.op === 'icone') b.innerHTML = desenho(b.dataset.v); });
 
 $('rota').addEventListener('submit', async (e) => {
   e.preventDefault();
