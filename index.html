@@ -60,6 +60,34 @@
   /* na tela de pesquisa a lista aparece inteira; a tela toda é que rola */
   body.cheio form { grid-auto-rows:max-content; }
   body.cheio #historico, body.cheio #opcoes { max-height:none; overflow:visible; }
+  #cartao button.iniciar { width:100%; margin-top:12px; background:#0a6cff; font-size:18px; }
+  body.nav form, body.nav #cartao, body.nav #aqui, body.nav #buscar, body.nav #aviso { display:none; }
+  #nav[hidden], #centralizar[hidden] { display:none; }
+  #nav-topo, #nav-baixo, #velocidade { position:fixed; z-index:1000; background:#171a2b; color:#fff; box-shadow:0 8px 24px rgba(0,0,0,.3); }
+  #nav-topo { left:12px; right:12px; top:calc(10px + env(safe-area-inset-top)); padding:14px 18px; border-radius:22px; }
+  #nav-topo small { display:block; color:#5fd4ee; font-size:20px; font-weight:800; }
+  #nav-topo strong { font-size:19px; }
+  #nav-baixo { left:12px; right:12px; bottom:calc(26px + env(safe-area-inset-bottom)); padding:14px 16px; border-radius:24px; }
+  #velocidade { left:14px; bottom:calc(160px + env(safe-area-inset-bottom)); width:76px; height:76px; border-radius:50%; border:4px solid #00b4d8; display:grid; place-content:center; text-align:center; line-height:1; }
+  #velocidade b { font-size:28px; }
+  #centralizar { position:fixed; right:14px; bottom:calc(170px + env(safe-area-inset-bottom)); z-index:1000; }
+  #progresso { position:relative; height:6px; margin:6px 12px 14px; border-radius:3px; background:#3a3f5c; }
+  #progresso i { position:absolute; inset:0 auto 0 0; width:var(--feito, 0%); border-radius:3px; background:linear-gradient(90deg,#5b4bff,#00b8d9); }
+  #progresso span { position:absolute; left:var(--feito, 0%); top:50%; transform:translate(-50%,-60%) scaleX(-1); }
+  .resumo { display:flex; align-items:center; gap:10px; }
+  .resumo div { flex:1; } .resumo b { display:block; font-size:22px; } .resumo small { opacity:.75; }
+  #voz { background:#262944; } #sair { background:#e5484d; }
+  .seta svg { transition:transform .3s; }
+  body.nav .leaflet-control-attribution { display:none; }
+  #nav-alerta, #painel-voz { position:fixed; z-index:1001; left:12px; right:12px; border-radius:18px; padding:12px 16px; }
+  #nav-alerta { top:calc(128px + env(safe-area-inset-top)); background:#ffc933; color:#1b1b1b; font-weight:800; }
+  #painel-voz { bottom:calc(160px + env(safe-area-inset-bottom)); background:#171a2b; color:#fff; display:grid; gap:8px; }
+  #nav-alerta[hidden], #painel-voz[hidden] { display:none; }
+  #vozes { font-size:16px; padding:10px; border-radius:12px; }
+  #bussola { position:fixed; z-index:1000; right:14px; bottom:calc(230px + env(safe-area-inset-bottom)); width:54px; height:54px; padding:0; border-radius:50%; background:#171a2b; font-size:24px; }
+  #creditos { position:fixed; z-index:1000; left:0; right:0; bottom:calc(6px + env(safe-area-inset-bottom)); text-align:center; font-size:10px; color:#333; }
+  #velocidade.acima { border-color:#e5484d; background:#e5484d; }
+  .radar { font-size:24px; }
 </style>
 </head>
 <body>
@@ -74,6 +102,22 @@
 <div id="opcoes"></div>
 <div id="mapa"></div>
 <div id="cartao" hidden></div>
+<div id="nav" hidden>
+  <div id="nav-topo"><small id="nav-dist"></small><strong id="nav-texto">Aguardando o GPS...</strong></div>
+  <div id="nav-alerta" hidden></div>
+  <button id="bussola" type="button" aria-label="Girar o mapa ou deixar o norte para cima">🧭</button>
+  <div id="painel-voz" hidden><label for="vozes">Voz</label><select id="vozes"></select>
+    <button id="silenciar" type="button">Silenciar</button></div>
+  <small id="creditos">© OpenStreetMap · OpenMapTiles · OpenFreeMap</small>
+  <div id="velocidade"><b id="nav-vel">0</b><small>km/h</small></div>
+  <button id="centralizar" type="button" hidden>Centralizar</button>
+  <div id="nav-baixo">
+    <div id="progresso"><i></i><span>🚗</span></div>
+    <div class="resumo"><div><b id="nav-resta"></b><small id="nav-chega"></small></div>
+      <button id="voz" type="button" aria-label="Voz">🔊</button>
+      <button id="sair" type="button">Sair</button></div>
+  </div>
+</div>
 <button id="buscar" type="button" aria-label="Pesquisar destino"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-linecap="round"><path d="M5 22C5 14 19 15 14 2" stroke-width="7"/><path d="M5 22C5 14 19 15 14 2" stroke="#0a6cff" stroke-width="1.4" stroke-dasharray="2.5 3"/></svg></button>
 <button id="aqui" type="button" aria-label="Onde estou">◎</button>
 
@@ -326,6 +370,10 @@ function mostrarRotas(rotas, a, b, escolhida = 0) {
   $('cartao').replaceChildren(linha, trilho,
     el('small', '', (via ? 'via ' + via + ' · ' : '') + 'de carro, sem trânsito' + (rotas.length === 1 ? ' · único caminho encontrado' : '')),
     opcoes);
+  const ir = el('button', 'iniciar', '▶ Iniciar');
+  ir.type = 'button';
+  ir.onclick = () => iniciarNavegacao(r, b);
+  $('cartao').append(ir);
   $('cartao').hidden = false;
 }
 
@@ -344,7 +392,7 @@ function decodificar(texto) {
 }
 
 async function valhalla(a, b, extra) {
-  const pergunta = { locations: [{ lat: a.lat, lon: a.lon }, { lat: b.lat, lon: b.lon }], costing: 'auto', ...extra };
+  const pergunta = { locations: [{ lat: a.lat, lon: a.lon }, { lat: b.lat, lon: b.lon }], costing: 'auto', language: 'pt-BR', ...extra };
   const d = await pedir('https://valhalla1.openstreetmap.de/route?json=' + encodeURIComponent(JSON.stringify(pergunta)));
   return [d.trip, ...(d.alternates || []).map((x) => x.trip)].map((t) => {
     // as duas estradas em que você mais anda
@@ -354,6 +402,7 @@ async function valhalla(a, b, extra) {
       geometry: { type: 'LineString', coordinates: decodificar(t.legs[0].shape) },
       duration: t.summary.time,
       distance: t.summary.length * 1000,
+      passos: t.legs[0].maneuvers.map((m) => ({ i: m.begin_shape_index, texto: m.instruction })),
       legs: [{ summary: Object.keys(km).sort((x, y) => km[y] - km[x]).slice(0, 2).join(', ') }]
     };
   });
@@ -422,6 +471,225 @@ $('aqui').addEventListener('click', async () => {
     mapa.setView([p.lat, p.lon], 16);
   } catch (erro) { avisar(erro.message); }
 });
+
+// ===== Modo navegação =====
+let nav = null;
+
+function falar(texto) {
+  if (!nav?.som || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const f = new SpeechSynthesisUtterance(texto);
+  f.lang = 'pt-BR';
+  const escolhida = vozesPt().find((v) => v.name === vozSalva());
+  if (escolhida) f.voice = escolhida;
+  speechSynthesis.speak(f);
+}
+
+function carregarRota(rota) {
+  const pontos = rota.geometry.coordinates.map(([x, y]) => L.latLng(y, x));
+  const acumulado = [0];
+  for (let i = 1; i < pontos.length; i++) acumulado.push(acumulado[i - 1] + mapa.distance(pontos[i - 1], pontos[i]));
+  Object.assign(nav, { rota, pontos, acumulado, total: acumulado.at(-1), fora: 0, avisado: '' });
+  camada.clearLayers();
+  L.polyline(pontos, { color: '#0a6cff', weight: 10, opacity: 1 }).addTo(camada);
+  L.marker(pontos.at(-1)).addTo(camada);
+  buscarRadares();
+}
+
+// Ponto da rota mais perto de você: quanto já andou e a que distância está
+function naRota(p) {
+  const k = Math.cos(p.lat * Math.PI / 180);
+  let melhor = { longe: Infinity, andado: 0 };
+  for (let i = 1; i < nav.pontos.length; i++) {
+    const a = nav.pontos[i - 1], b = nav.pontos[i];
+    const dx = (b.lng - a.lng) * k, dy = b.lat - a.lat;
+    const t = Math.max(0, Math.min(1, ((p.lng - a.lng) * k * dx + (p.lat - a.lat) * dy) / (dx * dx + dy * dy || 1)));
+    const longe = mapa.distance(p, [a.lat + dy * t, a.lng + (b.lng - a.lng) * t]);
+    if (longe < melhor.longe) melhor = { longe, andado: nav.acumulado[i - 1] + (nav.acumulado[i] - nav.acumulado[i - 1]) * t };
+  }
+  return melhor;
+}
+
+const metros = (m) => m < 1000 ? Math.max(10, Math.round(m / 10) * 10) + ' m' : (m / 1000).toFixed(1).replace('.', ',') + ' km';
+
+function atualizar(pos) {
+  if (!nav) return;
+  const c = pos.coords, p = L.latLng(c.latitude, c.longitude);
+  const antes = nav.ultimo;
+  let ms = c.speed;
+  if (ms == null) ms = antes ? mapa.distance(antes.p, p) / Math.max(1, (pos.timestamp - antes.t) / 1000) : 0;
+  nav.ultimo = { p, t: pos.timestamp };
+  $('nav-vel').textContent = Math.round(Math.max(0, ms) * 3.6);
+
+  if (c.heading != null && ms > 1) nav.rumo = c.heading;
+  nav.seta.setLatLng(p);
+  const desenho = nav.seta.getElement()?.querySelector('svg');
+  if (desenho) desenho.style.transform = `rotate(${nav.rumo || 0}deg)`;
+  if (nav.seguir) mapa.setView(p, ms > 17 ? 16 : 17.5);
+  girar();
+
+  const { longe, andado } = naRota(p);
+  nav.fora = longe > 35 && c.accuracy < 40 ? nav.fora + 1 : 0;
+  if (nav.fora >= 3) return recalcular(p);
+
+  alertarRadar(andado, ms * 3.6);
+  const resta = Math.max(0, nav.total - andado);
+  const segundos = nav.rota.duration * resta / (nav.total || 1);
+  $('nav-resta').textContent = `${Math.max(1, Math.round(segundos / 60))} min · ${metros(resta)}`;
+  $('nav-chega').textContent = 'chega ' + new Date(Date.now() + segundos * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  $('progresso').style.setProperty('--feito', (andado / (nav.total || 1) * 100) + '%');
+
+  if (resta < 30 && longe < 50) {
+    $('nav-dist').textContent = '';
+    $('nav-texto').textContent = 'Você chegou! 🏁';
+    if (nav.avisado !== 'fim') falar('Você chegou ao destino.');
+    nav.avisado = 'fim';
+    return;
+  }
+  const passo = (nav.rota.passos || []).find((x) => nav.acumulado[x.i] > andado + 10);
+  const falta = passo ? nav.acumulado[passo.i] - andado : resta;
+  const texto = passo ? passo.texto : 'Siga a linha azul';
+  $('nav-dist').textContent = 'em ' + metros(falta);
+  $('nav-texto').textContent = texto;
+  const chave = (passo?.i ?? 'x') + (falta < 60 ? 'perto' : 'longe');
+  if (passo && falta < 300 && chave !== nav.avisado) {
+    nav.avisado = chave;
+    falar(falta < 60 ? texto : `Em ${metros(falta).replace(' m', ' metros')}, ${texto}`);
+  }
+}
+
+async function recalcular(p) {
+  if (nav.recalculando || Date.now() - (nav.quando || 0) < 8000) return;
+  const atual = nav;
+  Object.assign(atual, { recalculando: true, quando: Date.now() });
+  $('nav-texto').textContent = 'Recalculando...';
+  try {
+    const [nova] = await valhalla({ lat: p.lat, lon: p.lng }, atual.destino, {});
+    if (nav === atual) carregarRota(nova);
+  } catch { if (nav === atual) $('nav-texto').textContent = 'Sem rota nova. Volte para a linha azul.'; }
+  atual.recalculando = false;
+}
+
+// Radares cadastrados no OpenStreetMap (a lista pode estar incompleta)
+async function buscarRadares() {
+  const atual = nav, rota = nav.rota;
+  atual.radares = [];
+  const caixa = L.latLngBounds(atual.pontos).pad(0.02);
+  const q = `[out:json][timeout:20];node[highway=speed_camera](${caixa.getSouth()},${caixa.getWest()},${caixa.getNorth()},${caixa.getEast()});out;`;
+  try {
+    const d = await pedir('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q));
+    if (nav !== atual || atual.rota !== rota) return;
+    atual.radares = d.elements.map((e) => {
+      const onde = L.latLng(e.lat, e.lon);
+      return { onde, limite: parseInt(e.tags?.maxspeed) || null, ...naRota(onde) };
+    }).filter((r) => r.longe < 30);
+    atual.radares.forEach((r) => L.marker(r.onde, { icon: L.divIcon({ className: 'radar', iconSize: [30, 30], html: '📷' }) }).addTo(camada));
+  } catch {
+    if (nav === atual) falar('Não consegui carregar os radares.');
+  }
+}
+
+function alertarRadar(andado, kmh) {
+  const r = (nav.radares || []).filter((x) => x.andado > andado && x.andado - andado < 350).sort((x, y) => x.andado - y.andado)[0];
+  $('nav-alerta').hidden = !r;
+  $('velocidade').classList.toggle('acima', !!(r?.limite && kmh > r.limite));
+  if (!r) return;
+  const limite = r.limite ? ` Limite de ${r.limite}.` : '';
+  $('nav-alerta').textContent = `📷 Radar em ${metros(r.andado - andado)}.${limite}`;
+  if (!r.avisado) { r.avisado = true; falar('Atenção, radar à frente.' + limite); }
+}
+
+// Gira o mapa para o seu sentido ficar para cima
+function girar() {
+  if (!nav?.girando) return;
+  const alvo = nav.rumo || 0;
+  nav.angulo += ((alvo - nav.angulo) % 360 + 540) % 360 - 180;
+  $('mapa').style.transform = `rotate(${-nav.angulo}deg)`;
+}
+
+function modoMapa(girando) {
+  const m = $('mapa');
+  if (nav) nav.girando = girando;
+  if (girando) {
+    // quadrado maior que a tela, para não sobrar canto vazio ao girar
+    const lado = Math.ceil(2 * Math.hypot(innerWidth / 2, innerHeight * 0.62));
+    Object.assign(m.style, { width: lado + 'px', height: lado + 'px', right: 'auto', bottom: 'auto', left: (innerWidth - lado) / 2 + 'px', top: innerHeight * 0.62 - lado / 2 + 'px' });
+    mapa.dragging.disable(); mapa.touchZoom.disable(); mapa.doubleClickZoom.disable();
+  } else {
+    m.removeAttribute('data-girando');
+    ['width', 'height', 'right', 'bottom', 'left', 'top', 'transform'].forEach((p) => { m.style[p] = ''; });
+    mapa.dragging.enable(); mapa.touchZoom.enable(); mapa.doubleClickZoom.enable();
+  }
+  mapa.invalidateSize({ animate: false });
+  if (nav?.ultimo) mapa.setView(nav.ultimo.p, mapa.getZoom(), { animate: false });
+  girar();
+}
+
+// Vozes em português que o aparelho oferece
+function vozesPt() { return (window.speechSynthesis?.getVoices() || []).filter((v) => v.lang.toLowerCase().startsWith('pt')); }
+function vozSalva() { try { return localStorage.getItem('mapszure-voz'); } catch { return null; } }
+function listarVozes() {
+  $('vozes').replaceChildren(...vozesPt().map((v) => new Option(v.name, v.name, false, v.name === vozSalva())));
+}
+window.speechSynthesis?.addEventListener('voiceschanged', listarVozes);
+$('vozes').addEventListener('change', () => {
+  try { localStorage.setItem('mapszure-voz', $('vozes').value); } catch {}
+  falar('Essa é a nova voz.');
+});
+
+async function manterTelaAcesa() {
+  try { if (nav) nav.tela = await navigator.wakeLock.request('screen'); } catch {}
+}
+
+function iniciarNavegacao(rota, destino) {
+  const icone = L.divIcon({ className: 'seta', iconSize: [46, 46], html: '<svg viewBox="0 0 46 46" width="46" height="46"><path d="M23 4 39 40 23 32 7 40Z" fill="#00b4d8" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>' });
+  nav = { destino, seguir: true, som: true };
+  carregarRota(rota);
+  nav.seta = L.marker(nav.pontos[0], { icon: icone, zIndexOffset: 1000 }).addTo(mapa);
+  if (eu) eu.remove();
+  document.body.classList.add('nav');
+  $('nav').hidden = false;
+  $('nav-dist').textContent = '';
+  $('nav-texto').textContent = 'Aguardando o GPS...';
+  $('voz').textContent = '🔊';
+  $('silenciar').textContent = 'Silenciar';
+  mapa.setView(nav.pontos[0], 17.5);
+  nav.angulo = 0;
+  $('painel-voz').hidden = true;
+  $('nav-alerta').hidden = true;
+  $('velocidade').classList.remove('acima');
+  listarVozes();
+  modoMapa(true);
+  falar('Vamos lá.');
+  manterTelaAcesa();
+  nav.gps = navigator.geolocation.watchPosition(atualizar,
+    () => { $('nav-texto').textContent = 'Sem sinal de GPS.'; },
+    { enableHighAccuracy: true, maximumAge: 0 });
+}
+
+$('sair').addEventListener('click', () => {
+  navigator.geolocation.clearWatch(nav.gps);
+  nav.tela?.release();
+  window.speechSynthesis?.cancel();
+  nav.seta.remove();
+  modoMapa(false);
+  nav = null;
+  if (eu) eu.addTo(mapa);
+  document.body.classList.remove('nav');
+  $('nav').hidden = true;
+  $('centralizar').hidden = true;
+});
+$('voz').addEventListener('click', () => { listarVozes(); $('painel-voz').hidden = !$('painel-voz').hidden; });
+$('silenciar').addEventListener('click', () => {
+  nav.som = !nav.som;
+  $('voz').textContent = nav.som ? '🔊' : '🔇';
+  $('silenciar').textContent = nav.som ? 'Silenciar' : 'Ativar som';
+  if (!nav.som) window.speechSynthesis?.cancel();
+});
+$('bussola').addEventListener('click', () => { nav.seguir = true; $('centralizar').hidden = true; modoMapa(!nav.girando); });
+mapa.on('dragstart', () => { if (nav) { nav.seguir = false; $('centralizar').hidden = false; } });
+$('centralizar').addEventListener('click', () => { nav.seguir = true; $('centralizar').hidden = true; if (nav.ultimo) mapa.setView(nav.ultimo.p, 17.5); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) manterTelaAcesa(); });
 
 $('rota').addEventListener('submit', async (e) => {
   e.preventDefault();
