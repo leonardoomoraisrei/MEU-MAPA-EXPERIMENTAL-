@@ -182,11 +182,15 @@
 <section id="pg-menu"><div class="cab"><b>Opções</b><button id="fechar-config" type="button">Pronto</button></div>
   <button type="button" class="item" data-pg="voz"><span>🗣️</span>Voz da navegação<i>›</i></button>
   <button type="button" class="item" data-pg="volume"><span>🔊</span>Volume<i>›</i></button>
-  <button type="button" class="item" data-pg="icone"><span>🚗</span>Ícone de navegação<i>›</i></button></section>
+  <button type="button" class="item" data-pg="icone"><span>🚗</span>Ícone de navegação<i>›</i></button>
+  <button type="button" class="item" data-pg="veloc"><span>⏱️</span>Velocímetro<i>›</i></button></section>
 <section id="pg-voz" hidden><div class="cab"><button type="button" class="volta">‹ Voltar</button><b>Voz</b></div><p>Tipo</p><div class="grupo"><button type="button" data-op="genero" data-v="f">Feminina</button><button type="button" data-op="genero" data-v="m">Masculina</button></div>
 <p>Voz do aparelho</p><select id="vozes" aria-label="Voz do aparelho"></select>
 <p>O que ouvir</p><div class="grupo"><button type="button" data-op="modo" data-v="tudo">Radares e direções</button><button type="button" data-op="modo" data-v="alertas">Só radares</button></div>
 <button id="testar" type="button">▶ Testar voz</button></section>
+<section id="pg-veloc" hidden><div class="cab"><button type="button" class="volta">‹ Voltar</button><b>Velocímetro</b></div>
+<p>O painel do carro costuma marcar um pouco acima do GPS. Se quiser os dois parecidos, some uma porcentagem.</p>
+<div class="grupo"><button type="button" data-op="ajuste" data-v="0">GPS</button><button type="button" data-op="ajuste" data-v="4">+4%</button><button type="button" data-op="ajuste" data-v="7">+7%</button><button type="button" data-op="ajuste" data-v="10">+10%</button></div></section>
 <section id="pg-volume" hidden><div class="cab"><button type="button" class="volta">‹ Voltar</button><b>Volume</b></div><p>Volume da voz: <b id="vol-num"></b></p><input id="volume" type="range" min="0" max="1" step="0.1">
 <p>No iPhone, os botões laterais também mudam o volume.</p><button id="testar-vol" type="button">▶ Ouvir</button></section>
 <section id="pg-icone" hidden><div class="cab"><button type="button" class="volta">‹ Voltar</button><b>Ícone</b></div><div class="grade"><button type="button" data-op="icone" data-v="seta"></button><button type="button" data-op="icone" data-v="carro"></button><button type="button" data-op="icone" data-v="carrinho"></button><button type="button" data-op="icone" data-v="moto"></button><button type="button" data-op="icone" data-v="suv"></button><button type="button" data-op="icone" data-v="caminhonete"></button><button type="button" data-op="icone" data-v="caminhao"></button><button type="button" data-op="icone" data-v="onibus"></button><button type="button" data-op="icone" data-v="foguete"></button><button type="button" data-op="icone" data-v="cachorro"></button></div></section>
@@ -499,7 +503,7 @@ function decodificar(texto) {
 }
 
 async function valhalla(a, b, extra) {
-  const pergunta = { locations: [{ lat: a.lat, lon: a.lon }, { lat: b.lat, lon: b.lon }], costing: 'auto', language: 'pt-BR', ...extra };
+  const pergunta = { locations: [{ lat: a.lat, lon: a.lon }, { lat: b.lat, lon: b.lon }], costing: 'auto', language: 'pt-BR', directions_options: { language: 'pt-BR', units: 'kilometers' }, ...extra };
   const d = await pedir('https://valhalla1.openstreetmap.de/route?json=' + encodeURIComponent(JSON.stringify(pergunta)));
   return [d.trip, ...(d.alternates || []).map((x) => x.trip)].map((t) => {
     // as duas estradas em que você mais anda
@@ -583,7 +587,7 @@ $('aqui').addEventListener('click', async () => {
 let nav = null;
 const ler = (k, padrao) => { try { return JSON.parse(localStorage.getItem('mapszure-' + k)) ?? padrao; } catch { return padrao; } };
 const salvar = (k, v) => { try { localStorage.setItem('mapszure-' + k, JSON.stringify(v)); } catch {} };
-const opc = { som: true, genero: 'f', volume: 1, voz: '', modo: 'alertas', icone: 'seta', ...ler('opcoes', {}) };
+const opc = { som: true, genero: 'f', ajuste: 0, volume: 1, voz: '', modo: 'alertas', icone: 'seta', ...ler('opcoes', {}) };
 if (!ler('so-radar', false)) { opc.modo = 'alertas'; salvar('so-radar', true); }
 
 // ----- Voz -----
@@ -655,7 +659,8 @@ function alertar(andado) {
   $('nav-alerta').hidden = !a;
   if (!a) return;
   const falta = a.andado - andado, [icone, nome] = TIPOS[a.tipo];
-  const limite = a.limite ? ` Limite de ${a.limite}.` : '';
+  const valor = a.limite || (a.tipo === 'radar' ? nav.limite : null);
+  const limite = valor ? ` Limite de ${valor} por hora.` : a.tipo === 'radar' ? ' Limite não informado.' : '';
   $('nav-alerta').innerHTML = `${icone} ${nome[0].toUpperCase() + nome.slice(1)} em ${metros(falta)}.${limite}`;
   const fase = falta <= 60 ? 50 : 200, chave = a.tipo + Math.round(a.andado) + '-' + fase;
   if (!nav.ditos.has(chave)) { nav.ditos.add(chave); falar(`Atenção, ${nome} em ${fase} metros.${limite}`, a.tipo === 'radar'); }
@@ -727,18 +732,19 @@ function virarIcone() {
 function atualizar(pos) {
   if (!nav) return;
   const c = pos.coords, p = L.latLng(c.latitude, c.longitude);
-  if (c.accuracy > 60 && nav.ultimo) return;
   const antes = nav.ultimo;
   let ms = c.speed;
   if (ms == null) ms = antes ? mapa.distance(antes.p, p) / Math.max(1, (pos.timestamp - antes.t) / 1000) : 0;
   nav.ultimo = { p, t: pos.timestamp };
-  const kmh = Math.round(Math.max(0, ms) * 3.6);
+  const kmh = Math.round(Math.max(0, ms) * 3.6 * (1 + opc.ajuste / 100));
   $('nav-vel').textContent = kmh;
+  nav.kmh = kmh;
   limiteDaVia(p);
   $('placa').hidden = !nav.limite;
   $('placa').textContent = nav.limite || '';
   $('velocidade').classList.toggle('acima', !!nav.limite && kmh > nav.limite);
 
+  if (c.accuracy > 60 && antes) { nav.ultimo = antes; return; }  // sinal ruim: não move o carro
   if (c.heading != null && ms > 1) nav.rumo = c.heading;
   deslizar(p);
 
@@ -901,7 +907,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) mant
 
 // opções (engrenagem)
 function marcarEscolhas() {
-  document.querySelectorAll('[data-op]').forEach((b) => b.classList.toggle('sel', opc[b.dataset.op] === b.dataset.v));
+  document.querySelectorAll('[data-op]').forEach((b) => b.classList.toggle('sel', String(opc[b.dataset.op]) === b.dataset.v));
 }
 function listarVozes() {
   $('vozes').replaceChildren(new Option('Automática', ''), ...vozesPt().map((v) => new Option(v.name, v.name, false, v.name === opc.voz)));
