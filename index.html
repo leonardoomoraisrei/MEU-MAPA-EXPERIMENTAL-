@@ -160,6 +160,14 @@
   body.mini:not(.cheio) #atalhos button { flex:0 1 auto; padding:10px 16px; border-radius:22px; background:#fff; color:#202124; font-weight:600; font-size:15px; box-shadow:0 2px 8px rgba(0,0,0,.16); }
   #aqui, #opcoes-inicio { background:#fff; color:#202124; box-shadow:0 2px 10px rgba(0,0,0,.2); }
   #buscar { background:#0a57ff; border-radius:18px; }
+  #atalho { position:fixed; inset:0; z-index:1500; overflow:auto; background:#171a2b; color:#fff; padding:calc(16px + env(safe-area-inset-top)) 16px 50vh; display:flex; flex-direction:column; gap:12px; }
+  #atalho[hidden] { display:none; }
+  #atalho .cab { display:flex; justify-content:space-between; align-items:center; font-size:22px; }
+  #atalho p { margin:0; opacity:.7; }
+  #atalho input { background:#262944; color:#fff; flex-shrink:0; }
+  #atalho button { flex-shrink:0; }
+  #atalho-lista { display:flex; flex-direction:column; gap:6px; }
+  #atalho-lista button { text-align:left; font-weight:500; background:#262944; }
 </style>
 </head>
 <body>
@@ -177,6 +185,13 @@
 <div id="opcoes"></div>
 <div id="mapa"></div>
 <div id="marca"><svg viewBox="0 0 54 54" width="26" height="26"><rect width="54" height="54" rx="14" fill="#3b5bff"/><path d="M14 15h26L14 39h26" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg><b>MAPSZURE</b></div>
+<div id="atalho" hidden>
+  <div class="cab"><b id="atalho-titulo"></b><button id="atalho-fechar" type="button">Fechar</button></div>
+  <p id="atalho-salvo"></p>
+  <input id="atalho-campo" placeholder="Digite o endereço" autocomplete="off" aria-label="Endereço">
+  <button id="atalho-aqui" type="button">📍 Usar onde estou agora</button>
+  <div id="atalho-lista"></div>
+</div>
 <div id="cartao" hidden></div>
 <button id="retomar" type="button" hidden>▶ Continuar navegação</button>
 <div id="nav" hidden>
@@ -392,7 +407,7 @@ $('origem').addEventListener('focus', async () => {
 
 // Histórico (fica salvo só no seu celular)
 function lerHistorico() {
-  try { return JSON.parse(localStorage.getItem('mapszure-historico')) || []; } catch { return []; }
+  try { return (JSON.parse(localStorage.getItem('mapszure-historico')) || []).filter((x) => x.texto?.trim()); } catch { return []; }
 }
 function guardar(item) {
   const lista = [item, ...lerHistorico().filter((x) => x.texto !== item.texto)].slice(0, 5);
@@ -1050,7 +1065,7 @@ document.addEventListener('visibilitychange', () => {
 
 // ===== Casa e Trabalho (salvos só no seu celular) =====
 let definindo = null;
-const nomes = { casa: 'Casa', trabalho: 'Trabalho' };
+const nomes = { casa: '🏠 Casa', trabalho: '💼 Trabalho' };
 function irPara(lugar) {
   limpar();
   $('destino').value = lugar.texto;
@@ -1058,23 +1073,67 @@ function irPara(lugar) {
   $('destino').blur();
   $('rota').requestSubmit();
 }
-document.querySelectorAll('[data-atalho]').forEach((b) => b.addEventListener('click', () => {
+function marcarAtalhos() {
+  document.querySelectorAll('[data-atalho]').forEach((b) => {
+    const q = b.dataset.atalho;
+    b.textContent = nomes[q] + (ler(q, null) ? ' ✎' : ' +');
+  });
+}
+let espera2, vez = 0;
+function abrirAtalho(qual) {
+  definindo = qual;
+  document.activeElement.blur();
+  $('atalho-titulo').textContent = nomes[qual];
+  $('atalho-campo').value = '';
+  $('atalho-lista').replaceChildren();
+  const salvo = ler(qual, null);
+  $('atalho-salvo').textContent = salvo ? 'Salvo: ' + salvo.texto : 'Ainda sem endereço.';
+  $('atalho').hidden = false;
+  $('atalho-campo').focus();
+}
+function guardarAtalho(lugar) {
+  salvar(definindo, lugar);
+  marcarAtalhos();
+  $('atalho').hidden = true;
+  $('atalho-campo').blur();
+  avisar('Salvo! Toque no botão para ir até lá.');
+}
+$('atalho-campo').addEventListener('input', () => {
+  clearTimeout(espera2);
+  const q = $('atalho-campo').value.trim(), meu = ++vez;
+  if (q.length < 3) return $('atalho-lista').replaceChildren();
+  espera2 = setTimeout(async () => {
+    try {
+      const c = eu ? eu.getLatLng() : mapa.getCenter();
+      const d = await pedir(`https://photon.komoot.io/api/?limit=6&lat=${c.lat}&lon=${c.lng}&q=${encodeURIComponent(q)}`);
+      if (meu !== vez) return;
+      $('atalho-lista').replaceChildren(...d.features.map((f) => {
+        const p = f.properties;
+        const texto = [...new Set([p.name, p.street, p.housenumber, p.district, p.city].filter(Boolean))].join(' - ');
+        const [lon, lat] = f.geometry.coordinates;
+        return botao(texto, () => guardarAtalho({ texto, lat, lon }));
+      }));
+    } catch { $('atalho-salvo').textContent = 'A busca falhou. Tente de novo.'; }
+  }, 300);
+});
+$('atalho-aqui').addEventListener('click', async () => {
+  $('atalho-salvo').textContent = 'Pegando sua localização...';
+  try {
+    const p = await minhaLocalizacao();
+    guardarAtalho({ texto: await enderecoDe(p), lat: p.lat, lon: p.lon });
+  } catch (erro) { $('atalho-salvo').textContent = erro.message; }
+});
+$('atalho-fechar').addEventListener('click', () => { $('atalho').hidden = true; });
+// toca no botão: vai até lá; no ✎ ou sem endereço: abre a aba
+document.querySelectorAll('[data-atalho]').forEach((b) => b.addEventListener('click', (e) => {
   const qual = b.dataset.atalho, salvo = ler(qual, null);
   $('postos').replaceChildren();
+  const noLapis = e.clientX > b.getBoundingClientRect().right - 38;
+  if (!salvo || noLapis) return abrirAtalho(qual);
   document.body.classList.remove('mini');
-  definindo = salvo ? null : qual;
-  if (salvo) return irPara(salvo);
-  $('destino').value = '';
-  delete escolhidos.destino;
-  $('destino').focus();
-  avisar(`Digite o endereço de ${nomes[qual]} e toque nele. Ele fica salvo.`);
+  irPara(salvo);
 }));
-$('rota').addEventListener('submit', () => {
-  const p = escolhidos.destino;
-  if (!definindo || !p) return;
-  salvar(definindo, { texto: $('destino').value, lat: p.lat, lon: p.lon });
-  definindo = null;
-});
+marcarAtalhos();
 
 // ===== Postos de combustível (OpenStreetMap, carregados por região) =====
 const nomePosto = (e) => e.tags?.name || e.tags?.brand || 'Posto de combustível';
