@@ -138,6 +138,10 @@
   body.rota #marca, body.nav #marca, body.cheio #marca { display:none; }
   #cartao { z-index:1100; }
   body:has(#cartao:not([hidden])) #aqui, body:has(#cartao:not([hidden])) #buscar, body:has(#cartao:not([hidden])) #opcoes-inicio { display:none; }
+  #ativar, #retomar { position:fixed; z-index:1200; left:12px; right:12px; bottom:calc(60px + env(safe-area-inset-bottom)); }
+  #retomar { bottom:calc(120px + env(safe-area-inset-bottom)); background:#0a6cff; }
+  #ativar[hidden], #retomar[hidden] { display:none; }
+  .seta svg { transition:none; }
 </style>
 </head>
 <body>
@@ -154,6 +158,8 @@
 <div id="mapa"></div>
 <div id="marca"><svg viewBox="0 0 54 54" width="26" height="26"><rect width="54" height="54" rx="14" fill="#3b5bff"/><path d="M14 15h26L14 39h26" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg><b>MAPSZURE</b></div>
 <div id="cartao" hidden></div>
+<button id="ativar" type="button" hidden>📍 Ativar minha localização</button>
+<button id="retomar" type="button" hidden>▶ Continuar navegação</button>
 <div id="nav" hidden>
   <div id="nav-topo"><small id="nav-dist"></small><strong id="nav-texto"></strong></div>
   <div id="nav-alerta" hidden></div>
@@ -179,7 +185,7 @@
   <button type="button" class="item" data-pg="icone"><span>🚗</span>Ícone de navegação<i>›</i></button></section>
 <section id="pg-voz" hidden><div class="cab"><button type="button" class="volta">‹ Voltar</button><b>Voz</b></div><p>Tipo</p><div class="grupo"><button type="button" data-op="genero" data-v="f">Feminina</button><button type="button" data-op="genero" data-v="m">Masculina</button></div>
 <p>Voz do aparelho</p><select id="vozes" aria-label="Voz do aparelho"></select>
-<p>O que ouvir</p><div class="grupo"><button type="button" data-op="modo" data-v="tudo">Curvas e alertas</button><button type="button" data-op="modo" data-v="alertas">Só alertas</button></div>
+<p>O que ouvir</p><div class="grupo"><button type="button" data-op="modo" data-v="tudo">Radares e direções</button><button type="button" data-op="modo" data-v="alertas">Só radares</button></div>
 <button id="testar" type="button">▶ Testar voz</button></section>
 <section id="pg-volume" hidden><div class="cab"><button type="button" class="volta">‹ Voltar</button><b>Volume</b></div><p>Volume da voz: <b id="vol-num"></b></p><input id="volume" type="range" min="0" max="1" step="0.1">
 <p>No iPhone, os botões laterais também mudam o volume.</p><button id="testar-vol" type="button">▶ Ouvir</button></section>
@@ -577,7 +583,8 @@ $('aqui').addEventListener('click', async () => {
 let nav = null;
 const ler = (k, padrao) => { try { return JSON.parse(localStorage.getItem('mapszure-' + k)) ?? padrao; } catch { return padrao; } };
 const salvar = (k, v) => { try { localStorage.setItem('mapszure-' + k, JSON.stringify(v)); } catch {} };
-const opc = { som: true, genero: 'f', volume: 1, voz: '', modo: 'tudo', icone: 'seta', ...ler('opcoes', {}) };
+const opc = { som: true, genero: 'f', volume: 1, voz: '', modo: 'alertas', icone: 'seta', ...ler('opcoes', {}) };
+if (!ler('so-radar', false)) { opc.modo = 'alertas'; salvar('so-radar', true); }
 
 // ----- Voz -----
 const vozesPt = () => (window.speechSynthesis?.getVoices() || []).filter((v) => v.lang.toLowerCase().startsWith('pt'));
@@ -598,7 +605,7 @@ function falar(texto, alerta = true, teste = false) {
 }
 
 // ----- Alertas: radares do OpenStreetMap e suas marcações -----
-const TIPOS = { radar: ['<svg viewBox="0 0 40 40" width="34" height="34"><circle cx="20" cy="20" r="17" fill="#fff" stroke="#e5484d" stroke-width="4"/><rect x="10" y="14" width="20" height="13" rx="3" fill="#171a2b"/><rect x="15" y="11" width="8" height="4" fill="#171a2b"/><circle cx="20" cy="20.5" r="4.5" fill="#00b4d8" stroke="#fff" stroke-width="1.5"/></svg>', 'radar'], policia: ['👮', 'polícia'], buraco: ['🕳️', 'buraco'], curva: ['↩️', 'curva forte'] };
+const TIPOS = { radar: ['<svg viewBox="0 0 40 40" width="36" height="36"><circle cx="20" cy="20" r="18" fill="#fff" stroke="#0a6cff" stroke-width="3"/><path d="M17 12h14v11H17z" fill="#2b2378"/><path d="M23 23h6l-2 10h-6z" fill="#171a2b"/><path d="M13 13q-4 4.5 0 9M9 10q-7 7.5 0 15" fill="none" stroke="#ff9f0a" stroke-width="2.5" stroke-linecap="round"/></svg>', 'radar'], policia: ['👮', 'polícia'], buraco: ['🕳️', 'buraco'], curva: ['↩️', 'curva forte'] };
 const conhecidos = new Map();
 const pinos = L.layerGroup().addTo(mapa);
 const marcas = () => [];
@@ -610,8 +617,8 @@ function desenharPinos() {
 const overpass = (q) => pedir('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent('[out:json][timeout:25];' + q));
 async function buscarRadares(caixa) {
   try {
-    const d = await overpass(`node[highway=speed_camera](${caixa.getSouth()},${caixa.getWest()},${caixa.getNorth()},${caixa.getEast()});out;`);
-    d.elements.forEach((e) => conhecidos.set(e.id, { tipo: 'radar', lat: e.lat, lon: e.lon, limite: parseInt(e.tags?.maxspeed) || null }));
+    const d = await overpass(`(node[highway=speed_camera](${caixa.toBBoxString().split(',').map((_, i, v) => v[[1, 0, 3, 2][i]])});relation[enforcement=maxspeed](${caixa.getSouth()},${caixa.getWest()},${caixa.getNorth()},${caixa.getEast()});node(r:"device"););out;`);
+    d.elements.filter((e) => e.type === 'node').forEach((e) => conhecidos.set(e.id, { tipo: 'radar', lat: e.lat, lon: e.lon, limite: parseInt(e.tags?.maxspeed) || null }));
     desenharPinos();
     prepararAlertas();
   } catch {}
@@ -651,7 +658,7 @@ function alertar(andado) {
   const limite = a.limite ? ` Limite de ${a.limite}.` : '';
   $('nav-alerta').innerHTML = `${icone} ${nome[0].toUpperCase() + nome.slice(1)} em ${metros(falta)}.${limite}`;
   const fase = falta <= 60 ? 50 : 200, chave = a.tipo + Math.round(a.andado) + '-' + fase;
-  if (!nav.ditos.has(chave)) { nav.ditos.add(chave); falar(`Atenção, ${nome} em ${fase} metros.${limite}`); }
+  if (!nav.ditos.has(chave)) { nav.ditos.add(chave); falar(`Atenção, ${nome} em ${fase} metros.${limite}`, a.tipo === 'radar'); }
 }
 
 // ----- Limite da via -----
@@ -673,6 +680,7 @@ function carregarRota(rota) {
   for (let i = 1; i < pontos.length; i++) acumulado.push(acumulado[i - 1] + mapa.distance(pontos[i - 1], pontos[i]));
   Object.assign(nav, { rota, pontos, acumulado, total: acumulado.at(-1), fora: 0, avisado: '', ditos: new Set() });
   nav.curvas = curvasFortes();
+  salvar('viagem', { destino: nav.destino, rota, quando: Date.now() });
   camada.clearLayers();
   L.polyline(pontos, { color: '#0a6cff', weight: 11, opacity: 1 }).addTo(camada);
   L.marker(pontos.at(-1)).addTo(camada);
@@ -713,12 +721,13 @@ function virarIcone() {
   if (!el) return;
   // emoji fica sempre em pé; seta e carro apontam para onde você vai
   const emoji = !['seta', 'carro'].includes(opc.icone);
-  el.style.transform = `rotate(${emoji ? (nav.girando ? nav.angulo : 0) : nav.rumo || 0}deg)`;
+  el.style.transform = `rotate(${emoji ? (nav.girando ? nav.angulo : 0) : nav.rumoTela ?? nav.rumo ?? 0}deg)`;
 }
 
 function atualizar(pos) {
   if (!nav) return;
   const c = pos.coords, p = L.latLng(c.latitude, c.longitude);
+  if (c.accuracy > 60 && nav.ultimo) return;
   const antes = nav.ultimo;
   let ms = c.speed;
   if (ms == null) ms = antes ? mapa.distance(antes.p, p) / Math.max(1, (pos.timestamp - antes.t) / 1000) : 0;
@@ -731,10 +740,7 @@ function atualizar(pos) {
   $('velocidade').classList.toggle('acima', !!nav.limite && kmh > nav.limite);
 
   if (c.heading != null && ms > 1) nav.rumo = c.heading;
-  nav.seta.setLatLng(p);
-  if (nav.seguir && !nav.tocando) mapa.setView(p, mapa.getZoom());
-  girar();
-  virarIcone();
+  deslizar(p);
 
   const { longe, andado } = naRota(p);
   nav.fora = longe > 35 && c.accuracy < 40 ? nav.fora + 1 : 0;
@@ -750,7 +756,7 @@ function atualizar(pos) {
   if (resta < 30 && longe < 50) {
     $('nav-dist').textContent = '';
     $('nav-texto').textContent = 'Você chegou! 🏁';
-    if (nav.avisado !== 'fim') falar('Você chegou ao destino.');
+    if (nav.avisado !== 'fim') falar('Você chegou ao destino.', false);
     nav.avisado = 'fim';
     return;
   }
@@ -765,6 +771,37 @@ function atualizar(pos) {
     falar(falta < 60 ? texto : `Em ${metros(falta).replace(' m', ' metros')}, ${texto}`, false);
   }
 }
+// Leva o carro aos poucos de um ponto ao outro, sem pular
+function deslizar(p) {
+  const perto = naRota(p);
+  let alvo = p;
+  if (perto.longe < 20) {                       // encaixa na rua da rota
+    let i = 1;
+    while (i < nav.pontos.length - 1 && nav.acumulado[i] < perto.andado) i++;
+    const a = nav.pontos[i - 1], b = nav.pontos[i];
+    const t = (perto.andado - nav.acumulado[i - 1]) / (nav.acumulado[i] - nav.acumulado[i - 1] || 1);
+    alvo = L.latLng(a.lat + (b.lat - a.lat) * t, a.lng + (b.lng - a.lng) * t);
+  }
+  const de = nav.seta.getLatLng(), inicio = performance.now(), atual = nav;
+  const tempo = Math.min(1500, Math.max(500, inicio - (nav.quadro0 || inicio - 1000)));
+  const rumoDe = nav.rumoTela ?? nav.rumo ?? 0;
+  const giro = (((nav.rumo || 0) - rumoDe) % 360 + 540) % 360 - 180;
+  nav.quadro0 = inicio;
+  cancelAnimationFrame(nav.quadro);
+  const passo = (agora) => {
+    if (nav !== atual) return;
+    const t = Math.max(0, Math.min(1, (agora - inicio) / tempo));
+    const onde = L.latLng(de.lat + (alvo.lat - de.lat) * t, de.lng + (alvo.lng - de.lng) * t);
+    nav.rumoTela = rumoDe + giro * Math.min(1, t * 2);
+    nav.seta.setLatLng(onde);
+    if (nav.seguir && !nav.tocando) mapa.setView(onde, mapa.getZoom(), { animate: false });
+    girar();
+    virarIcone();
+    if (t < 1) nav.quadro = requestAnimationFrame(passo);
+  };
+  nav.quadro = requestAnimationFrame(passo);
+}
+
 async function recalcular(p) {
   if (nav.recalculando || Date.now() - (nav.quando || 0) < 8000) return;
   const atual = nav;
@@ -780,7 +817,7 @@ async function recalcular(p) {
 // ----- Giro do mapa -----
 function girar() {
   if (!nav?.girando || !nav.seguir) return;
-  nav.angulo += (((nav.rumo || 0) - nav.angulo) % 360 + 540) % 360 - 180;
+  nav.angulo += (((nav.rumoTela ?? nav.rumo ?? 0) - nav.angulo) % 360 + 540) % 360 - 180;
   $('mapa').style.transform = `rotate(${-nav.angulo}deg)`;
 }
 function modoMapa(girando) {
@@ -823,7 +860,7 @@ async function manterTelaAcesa() { try { if (nav) nav.tela = await navigator.wak
 function iniciarNavegacao(rota, destino) {
   nav = { destino, seguir: true, angulo: 0, alertas: [], curvas: [] };
   try { navigator.audioSession.type = 'playback'; } catch {}
-  falar('Vamos lá.');
+  falar('Vamos lá.', false);
   carregarRota(rota);
   nav.seta = L.marker(nav.pontos[0], { icon: iconeVeiculo(), zIndexOffset: 1000 }).addTo(mapa);
   if (eu) eu.remove();
@@ -840,6 +877,8 @@ function iniciarNavegacao(rota, destino) {
     () => { $('nav-texto').textContent = 'Sem sinal de GPS.'; }, { enableHighAccuracy: true, maximumAge: 0 });
 }
 $('sair').addEventListener('click', () => {
+  salvar('viagem', null);
+  cancelAnimationFrame(nav.quadro);
   navigator.geolocation.clearWatch(nav.gps);
   nav.tela?.release();
   window.speechSynthesis?.cancel();
@@ -929,7 +968,7 @@ $('rota').addEventListener('submit', async (e) => {
   try {
     if ($('origem').value.trim() && !escolhidos.origem) return await sugerir('origem');
     if (!escolhidos.destino) return await sugerir('destino');
-    const a = escolhidos.origem || await minhaLocalizacao();
+    const a = (escolhidos.origem && !escolhidos.origem.gps ? escolhidos.origem : await minhaLocalizacao());
     const b = escolhidos.destino;
     const rotas = await buscarRotas(a, b);
     $('historico').replaceChildren();
@@ -947,6 +986,34 @@ $('rota').addEventListener('submit', async (e) => {
   } catch (erro) {
     avisar(erro.message);
   }
+});
+
+// Pede a localização ao abrir e já preenche a saída
+async function puxarSaida() {
+  try {
+    const p = await minhaLocalizacao();
+    $('ativar').hidden = true;
+    const texto = await enderecoDe(p);
+    if ($('origem').value && !escolhidos.origem?.gps) return;
+    $('origem').value = texto;
+    escolhidos.origem = { ...p, gps: true };
+    if (!nav) mapa.setView([p.lat, p.lon], 17);
+  } catch { $('ativar').hidden = false; }
+}
+$('ativar').addEventListener('click', puxarSaida);
+puxarSaida();
+
+// Se o iPhone recarregou o app no meio da viagem, continua de onde estava
+const viagem = ler('viagem', null);
+if (viagem && Date.now() - viagem.quando < 3 * 3600e3) {
+  $('retomar').hidden = false;
+  $('retomar').onclick = () => { $('retomar').hidden = true; iniciarNavegacao(viagem.rota, viagem.destino); };
+}
+// Ao voltar para o app, religa o GPS
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !nav) return;
+  navigator.geolocation.clearWatch(nav.gps);
+  nav.gps = navigator.geolocation.watchPosition(atualizar, () => {}, { enableHighAccuracy: true, maximumAge: 0 });
 });
 </script>
 </body>
