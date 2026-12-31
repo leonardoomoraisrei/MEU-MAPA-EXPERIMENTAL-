@@ -136,6 +136,8 @@
   #cartao button.cancelar { width:100%; margin-top:8px; background:rgba(255,255,255,.14); }
   #marca { position:fixed; z-index:900; left:12px; bottom:calc(30px + env(safe-area-inset-bottom)); display:flex; align-items:center; gap:6px; font-size:13px; letter-spacing:2px; color:#2b2378; opacity:.75; pointer-events:none; }
   body.rota #marca, body.nav #marca, body.cheio #marca { display:none; }
+  #cartao { z-index:1100; }
+  body:has(#cartao:not([hidden])) #aqui, body:has(#cartao:not([hidden])) #buscar, body:has(#cartao:not([hidden])) #opcoes-inicio { display:none; }
 </style>
 </head>
 <body>
@@ -261,31 +263,39 @@ function limpar() {
   $('opcoes').replaceChildren();
 }
 
+const guardadas = new Map();   // buscas já feitas respondem na hora
+let cancelar;
+async function photon(q, centro) {
+  const url = `https://photon.komoot.io/api/?limit=10&lat=${centro.lat.toFixed(3)}&lon=${centro.lng.toFixed(3)}&q=${encodeURIComponent(q)}`;
+  if (!guardadas.has(url)) {
+    const r = await fetch(url, { signal: cancelar.signal });
+    if (!r.ok) throw new Error('A busca não respondeu. Tente de novo.');
+    guardadas.set(url, (await r.json()).features);
+  }
+  return guardadas.get(url);
+}
+
 async function sugerir(id) {
   const meu = ++pedido;
-  const c = mapa.getCenter();
+  cancelar?.abort();
+  cancelar = new AbortController();
+  const centro = eu ? eu.getLatLng() : mapa.getCenter();   // prioriza o que está perto de você
   const digitado = $(id).value.trim();
-  const numero = digitado.match(/[, ]\s*(\d{1,5})$/)?.[1];
-  const rua = numero ? digitado.replace(/[, ]\s*\d{1,5}$/, '') : digitado;
-  const dados = await pedir(`https://photon.komoot.io/api/?limit=10&lat=${c.lat}&lon=${c.lng}&q=${encodeURIComponent(rua)}`);
-  if (meu !== pedido) return;
-  if (!dados.features.length) throw new Error('Não achei. Coloque a cidade junto.');
+  const numero = digitado.match(/(?:,\s*|\s+)(?:n[ºo.]*\s*)?(\d{1,5})$/i)?.[1];
+  const rua = numero ? digitado.replace(/(?:,\s*|\s+)(?:n[ºo.]*\s*)?\d{1,5}$/i, '') : digitado;
+  const listas = await Promise.all([rua, ...(numero ? [rua + ' ' + numero] : [])].map((q) => photon(q, centro)))
+    .catch((e) => { if (e.name === 'AbortError') return null; throw e; });
+  if (!listas || meu !== pedido) return;
   const vistos = new Set();
-  dados.features = dados.features.filter((f) => {
-    const p = f.properties, chave = [p.name || p.street, p.district, p.city].join('|');
-    return !vistos.has(chave) && vistos.add(chave);
-  }).slice(0, 5);
-  desenharSugestoes(id, dados.features, numero);
-  if (!numero) return;
-  // procura o número exato sem segurar a lista
-  try {
-    const p = dados.features[0].properties;
-    const exato = await pedir(`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&street=${encodeURIComponent(numero + ' ' + (p.name || p.street || rua))}&city=${encodeURIComponent(p.city || 'Caxias do Sul')}`);
-    if (meu !== pedido || !exato[0]?.address.house_number) return;
-    const e = exato[0].address;
-    dados.features.unshift({ properties: { name: `${e.road}, ${e.house_number}`, district: e.suburb, city: p.city }, geometry: { coordinates: [+exato[0].lon, +exato[0].lat] }, exato: true });
-    desenharSugestoes(id, dados.features.slice(0, 5), numero);
-  } catch {}
+  const achados = listas.flat()
+    .map((f) => ({ ...f, exato: !!numero && f.properties.housenumber === numero }))
+    .sort((x, y) => y.exato - x.exato)
+    .filter((f) => {
+      const p = f.properties, chave = [p.name || p.street, p.housenumber, p.district, p.city].join('|');
+      return !vistos.has(chave) && vistos.add(chave);
+    }).slice(0, 6);
+  if (!achados.length) throw new Error('Não achei. Coloque a cidade junto, ou segure o dedo no mapa sobre o lugar.');
+  desenharSugestoes(id, achados, numero);
 }
 
 function desenharSugestoes(id, achados, numero) {
@@ -314,7 +324,7 @@ function desenharSugestoes(id, achados, numero) {
   delete escolhidos[id];
   limpar();
   if ($(id).value.trim().length < 3) return;
-  espera = setTimeout(() => sugerir(id).catch((e) => avisar(e.message)), 250);
+  espera = setTimeout(() => sugerir(id).catch((e) => avisar(e.message)), 200);
 }));
 
 // Ao tocar na saída, puxa sua localização e mostra a rua
@@ -465,6 +475,7 @@ function mostrarRotas(rotas, a, b, escolhida = 0) {
   cancelar.onclick = cancelarRota;
   $('cartao').append(ir, cancelar);
   $('cartao').hidden = false;
+  document.body.classList.add('rota');
 }
 
 // ===== Caminhos: Valhalla (vários) e OSRM de reserva =====
@@ -900,6 +911,15 @@ function cancelarRota() {
   avisar('');
   minimizar();
 }
+
+mapa.on('contextmenu', (e) => {
+  if (nav) return;
+  const texto = $('destino').value.trim();
+  limpar();
+  escolhidos.destino = { lat: e.latlng.lat, lon: e.latlng.lng };
+  $('destino').value = texto && !document.body.classList.contains('rota') ? texto : 'Ponto marcado no mapa';
+  $('rota').requestSubmit();
+});
 
 $('rota').addEventListener('submit', async (e) => {
   e.preventDefault();
