@@ -138,9 +138,9 @@
   body.rota #marca, body.nav #marca, body.cheio #marca { display:none; }
   #cartao { z-index:1100; }
   body:has(#cartao:not([hidden])) #aqui, body:has(#cartao:not([hidden])) #buscar, body:has(#cartao:not([hidden])) #opcoes-inicio { display:none; }
-  #ativar, #retomar { position:fixed; z-index:1200; left:12px; right:12px; bottom:calc(60px + env(safe-area-inset-bottom)); }
+  #retomar { position:fixed; z-index:1200; left:12px; right:12px; bottom:calc(60px + env(safe-area-inset-bottom)); }
   #retomar { bottom:calc(120px + env(safe-area-inset-bottom)); background:#0a6cff; }
-  #ativar[hidden], #retomar[hidden] { display:none; }
+  #retomar[hidden] { display:none; }
   .seta svg { transition:none; }
 </style>
 </head>
@@ -158,7 +158,6 @@
 <div id="mapa"></div>
 <div id="marca"><svg viewBox="0 0 54 54" width="26" height="26"><rect width="54" height="54" rx="14" fill="#3b5bff"/><path d="M14 15h26L14 39h26" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg><b>MAPSZURE</b></div>
 <div id="cartao" hidden></div>
-<button id="ativar" type="button" hidden>📍 Ativar minha localização</button>
 <button id="retomar" type="button" hidden>▶ Continuar navegação</button>
 <div id="nav" hidden>
   <div id="nav-topo"><small id="nav-dist"></small><strong id="nav-texto"></strong></div>
@@ -241,20 +240,28 @@ const avisar = (t) => { $('aviso').textContent = t; };
 
 function minhaLocalizacao() {
   return new Promise((ok, erro) => {
-    let melhor, fim = false;
-    const terminar = () => {
+    let melhor, fim = false, espera;
+    const terminar = (motivo) => {
       if (fim) return;
       fim = true;
       navigator.geolocation.clearWatch(id);
       clearTimeout(limite);
-      melhor ? ok(melhor) : erro(new Error('Não peguei sua localização. Libere a permissão ou digite a saída.'));
+      clearTimeout(espera);
+      melhor ? ok(melhor) : erro(new Error(motivo === 1
+        ? 'A localização está bloqueada. Libere em Ajustes > Privacidade > Serviços de Localização > Safari.'
+        : 'O GPS não respondeu. Tente de novo ou digite a saída.'));
     };
-    const id = navigator.geolocation.watchPosition((p) => {
+    const receber = (p) => {
+      if (fim) return;
       const c = p.coords;
       if (!melhor || c.accuracy < melhor.precisao) melhor = { lat: c.latitude, lon: c.longitude, precisao: c.accuracy };
-      if (c.accuracy <= 12) terminar();
-    }, (e) => { if (e.code === 1) terminar(); }, { enableHighAccuracy: true, maximumAge: 0 });
-    const limite = setTimeout(terminar, 10000);
+      if (c.accuracy <= 25) return terminar();
+      espera ??= setTimeout(terminar, 2500);   // já tem posição: espera só um pouco para melhorar
+    };
+    const id = navigator.geolocation.watchPosition(receber, (e) => { if (e.code === 1) terminar(1); }, { enableHighAccuracy: true, maximumAge: 5000 });
+    // posição aproximada e rápida, enquanto o GPS afina
+    navigator.geolocation.getCurrentPosition(receber, () => {}, { maximumAge: 60000, timeout: 8000 });
+    const limite = setTimeout(terminar, 15000);
   });
 }
 
@@ -998,15 +1005,15 @@ $('rota').addEventListener('submit', async (e) => {
 async function puxarSaida() {
   try {
     const p = await minhaLocalizacao();
-    $('ativar').hidden = true;
     const texto = await enderecoDe(p);
     if ($('origem').value && !escolhidos.origem?.gps) return;
     $('origem').value = texto;
     escolhidos.origem = { ...p, gps: true };
     if (!nav) mapa.setView([p.lat, p.lon], 17);
-  } catch { $('ativar').hidden = false; }
+  } catch (erro) { avisar(erro.message); }
 }
-$('ativar').addEventListener('click', puxarSaida);
+// se voltar ao app sem saída preenchida, tenta de novo sozinho
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !nav && !$('origem').value) puxarSaida(); });
 puxarSaida();
 
 // Se o iPhone recarregou o app no meio da viagem, continua de onde estava
