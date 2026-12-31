@@ -142,6 +142,12 @@
   #retomar { bottom:calc(120px + env(safe-area-inset-bottom)); background:#0a6cff; }
   #retomar[hidden] { display:none; }
   .seta svg { transition:none; }
+  body:not(.cheio) #historico { display:none; }
+  #atalhos { display:flex; gap:8px; }
+  #atalhos button { flex:1; padding:14px 6px; background:var(--campo); color:var(--texto); }
+  body:not(.cheio) #atalhos, body:not(.cheio) #postos, #postos:empty { display:none; }
+  #postos button { display:block; width:100%; margin-bottom:6px; text-align:left; font-weight:500; background:var(--campo); color:var(--texto); }
+  .bomba { display:grid; place-items:center; background:#fff; border:2px solid #0a6cff; border-radius:50%; font-size:16px; }
 </style>
 </head>
 <body>
@@ -151,6 +157,8 @@
   <input id="origem" autocomplete="off" placeholder="Saída: minha localização" aria-label="Saída (vazio usa sua localização)">
   <input id="destino" autocomplete="off" placeholder="Para onde vamos?" aria-label="Destino" required>
   <button>Traçar rota</button>
+  <div id="atalhos"><button type="button" data-atalho="casa">🏠 Casa</button><button type="button" data-atalho="trabalho">💼 Trabalho</button><button type="button" id="postos-btn">⛽ Postos</button></div>
+  <div id="postos"></div>
   <div id="historico"></div>
 </form>
 <p id="aviso" role="status"></p>
@@ -438,7 +446,6 @@ function novaPesquisa() { document.body.classList.remove('rota'); $('cartao').hi
 });
 $('destino').addEventListener('focus', () => {
   novaPesquisa();
-  if (!$('destino').value && lerHistorico().length) digitar('destino');
 });
 mapa.on('click', () => { document.activeElement.blur(); limpar(); pararDeDigitar(); });
 
@@ -1028,6 +1035,70 @@ document.addEventListener('visibilitychange', () => {
   navigator.geolocation.clearWatch(nav.gps);
   nav.gps = navigator.geolocation.watchPosition(atualizar, () => {}, { enableHighAccuracy: true, maximumAge: 0 });
 });
+
+// ===== Casa e Trabalho (salvos só no seu celular) =====
+let definindo = null;
+const nomes = { casa: 'Casa', trabalho: 'Trabalho' };
+function irPara(lugar) {
+  limpar();
+  $('destino').value = lugar.texto;
+  escolhidos.destino = { lat: lugar.lat, lon: lugar.lon };
+  $('destino').blur();
+  $('rota').requestSubmit();
+}
+document.querySelectorAll('[data-atalho]').forEach((b) => b.addEventListener('click', () => {
+  const qual = b.dataset.atalho, salvo = ler(qual, null);
+  $('postos').replaceChildren();
+  definindo = salvo ? null : qual;
+  if (salvo) return irPara(salvo);
+  $('destino').value = '';
+  delete escolhidos.destino;
+  $('destino').focus();
+  avisar(`Digite o endereço de ${nomes[qual]} e toque nele. Ele fica salvo.`);
+}));
+$('rota').addEventListener('submit', () => {
+  const p = escolhidos.destino;
+  if (!definindo || !p) return;
+  salvar(definindo, { texto: $('destino').value, lat: p.lat, lon: p.lon });
+  definindo = null;
+});
+
+// ===== Postos de combustível (OpenStreetMap, carregados por região) =====
+const nomePosto = (e) => e.tags?.name || e.tags?.brand || 'Posto de combustível';
+async function buscarPostos(filtro) {
+  const d = await overpass(`nwr[amenity=fuel](${filtro});out center 80;`);
+  return d.elements.map((e) => ({ texto: nomePosto(e), lat: e.lat ?? e.center.lat, lon: e.lon ?? e.center.lon }));
+}
+const bombas = L.layerGroup().addTo(mapa);
+let ultimoPosto = 0;
+mapa.on('moveend', async () => {
+  if (mapa.getZoom() < 14) return bombas.clearLayers();
+  if (Date.now() - ultimoPosto < 20000) return;
+  ultimoPosto = Date.now();
+  const c = mapa.getBounds();
+  try {
+    const lista = await buscarPostos(`${c.getSouth()},${c.getWest()},${c.getNorth()},${c.getEast()}`);
+    bombas.clearLayers();
+    lista.forEach((p) => L.marker([p.lat, p.lon], { icon: L.divIcon({ className: 'bomba', iconSize: [28, 28], html: '⛽' }) })
+      .on('click', () => { if (!nav) irPara(p); }).addTo(bombas));
+  } catch {}
+});
+$('postos-btn').addEventListener('click', async () => {
+  definindo = null;
+  $('destino').blur();
+  $('historico').replaceChildren();
+  avisar('Procurando postos perto de você...');
+  try {
+    const eu0 = eu ? eu.getLatLng() : null;
+    const p = eu0 ? { lat: eu0.lat, lon: eu0.lng } : await minhaLocalizacao();
+    const lista = (await buscarPostos(`around:10000,${p.lat},${p.lon}`))
+      .map((x) => ({ ...x, m: mapa.distance([p.lat, p.lon], [x.lat, x.lon]) }))
+      .sort((a, b) => a.m - b.m).slice(0, 10);
+    avisar(lista.length ? '' : 'Não achei postos cadastrados num raio de 10 km.');
+    $('postos').replaceChildren(...lista.map((x) => botao(`⛽ ${x.texto} · ${metros(x.m)} em linha reta`, () => { $('postos').replaceChildren(); irPara(x); })));
+  } catch (erro) { avisar('Não consegui buscar os postos. Tente de novo.'); }
+});
+['voltar', 'buscar'].forEach((id) => $(id).addEventListener('click', () => { $('postos').replaceChildren(); definindo = null; }));
 </script>
 </body>
 </html>
