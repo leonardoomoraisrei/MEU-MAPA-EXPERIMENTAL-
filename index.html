@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>MAPSZURE</title>
+<title>ZURE</title>
 <link rel="apple-touch-icon" href="icone.png">
 <link rel="icon" href="icone.png">
-<meta name="apple-mobile-web-app-title" content="MAPSZURE">
+<meta name="apple-mobile-web-app-title" content="ZURE">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css">
 <style>
@@ -168,23 +168,33 @@
   #atalho button { flex-shrink:0; }
   #atalho-lista { display:flex; flex-direction:column; gap:6px; }
   #atalho-lista button { text-align:left; font-weight:500; background:#262944; }
+  #atalhos { overflow-x:auto; }
+  #atalhos button, body.mini:not(.cheio) #atalhos button { flex:0 0 auto; white-space:nowrap; }
+  #atalhos button { padding:14px 16px; }
+  .clima { margin-top:10px; padding:10px 12px; border-radius:14px; background:rgba(255,255,255,.12); font-weight:700; font-size:14px; }
+  .viagem { display:grid; gap:4px; background:#1d2037; padding:14px 16px; border-radius:16px; margin-bottom:8px; }
+  .viagem small { opacity:.7; }
+  #cartao button.custo { display:block; width:100%; text-align:left; color:#fff; }
+  #consumo, #preco { background:#262944; color:#fff; }
+  .pedagios { margin-top:10px; font-size:14px; font-weight:700; }
+  #cartao .pedagios button { display:block; width:100%; margin-top:6px; padding:10px 12px; text-align:left; font-size:14px; background:rgba(255,255,255,.12); }
 </style>
 </head>
 <body>
 <form id="rota">
   <button id="barra" type="button"><svg viewBox="0 0 54 54" width="26" height="26"><rect width="54" height="54" rx="14" fill="#3b5bff"/><path d="M14 15h26L14 39h26" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="barra-texto">Pesquisar</span></button>
-  <div class="topo"><h1>MAPS<span>ZURE</span></h1><button id="voltar" type="button">✕ Voltar</button></div>
+  <div class="topo"><h1>Z<span>URE</span></h1><button id="voltar" type="button">✕ Voltar</button></div>
   <input id="origem" autocomplete="off" placeholder="Saída: minha localização" aria-label="Saída (vazio usa sua localização)">
   <input id="destino" autocomplete="off" placeholder="Para onde vamos?" aria-label="Destino" required>
   <button>Traçar rota</button>
-  <div id="atalhos"><button type="button" data-atalho="casa">🏠 Casa</button><button type="button" data-atalho="trabalho">💼 Trabalho</button><button type="button" id="postos-btn">⛽ Postos</button></div>
+  <div id="atalhos"><button type="button" data-atalho="casa">🏠 Casa</button><button type="button" data-atalho="trabalho">💼 Trabalho</button><button type="button" id="postos-btn">⛽ Postos</button><button type="button" data-perto="shop=supermarket">🛒 Mercados</button><button type="button" data-perto="amenity=pharmacy">💊 Farmácias</button><button type="button" data-perto="amenity=restaurant">🍽️ Restaurantes</button></div>
   <div id="postos"></div>
   <div id="historico"></div>
 </form>
 <p id="aviso" role="status"></p>
 <div id="opcoes"></div>
 <div id="mapa"></div>
-<div id="marca"><svg viewBox="0 0 54 54" width="26" height="26"><rect width="54" height="54" rx="14" fill="#3b5bff"/><path d="M14 15h26L14 39h26" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg><b>MAPSZURE</b></div>
+<div id="marca"><svg viewBox="0 0 54 54" width="26" height="26"><rect width="54" height="54" rx="14" fill="#3b5bff"/><path d="M14 15h26L14 39h26" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg><b>ZURE</b></div>
 <div id="atalho" hidden>
   <div class="cab"><b id="atalho-titulo"></b><button id="atalho-fechar" type="button">Fechar</button></div>
   <p id="atalho-salvo"></p>
@@ -217,6 +227,8 @@
   <button type="button" class="item" data-pg="voz"><span>🗣️</span>Voz da navegação<i>›</i></button>
   <button type="button" class="item" data-pg="volume"><span>🔊</span>Volume<i>›</i></button>
   <button type="button" class="item" data-pg="icone"><span>🚗</span>Ícone de navegação<i>›</i></button>
+  <button type="button" class="item" data-pg="viagens"><span>🧾</span>Viagens feitas<i>›</i></button>
+  <button type="button" class="item" data-pg="custo"><span>⛽</span>Custo da viagem<i>›</i></button>
   <button type="button" class="item" data-pg="veloc"><span>⏱️</span>Velocímetro<i>›</i></button></section>
 <section id="pg-voz" hidden><div class="cab"><button type="button" class="volta">‹ Voltar</button><b>Voz</b></div><p>Tipo</p><div class="grupo"><button type="button" data-op="genero" data-v="f">Feminina</button><button type="button" data-op="genero" data-v="m">Masculina</button></div>
 <p>Voz do aparelho</p><select id="vozes" aria-label="Voz do aparelho"></select>
@@ -225,6 +237,12 @@
 <section id="pg-veloc" hidden><div class="cab"><button type="button" class="volta">‹ Voltar</button><b>Velocímetro</b></div>
 <p>O painel do carro costuma marcar um pouco acima do GPS. Se quiser os dois parecidos, some uma porcentagem.</p>
 <div class="grupo"><button type="button" data-op="ajuste" data-v="0">GPS</button><button type="button" data-op="ajuste" data-v="4">+4%</button><button type="button" data-op="ajuste" data-v="7">+7%</button><button type="button" data-op="ajuste" data-v="10">+10%</button></div></section>
+<section id="pg-viagens" hidden><div class="cab"><button type="button" class="volta">‹ Voltar</button><b>Viagens</b></div>
+<div id="viagens"></div><button id="apagar-viagens" type="button">Apagar viagens</button></section>
+<section id="pg-custo" hidden><div class="cab"><button type="button" class="volta">‹ Voltar</button><b>Custo</b></div>
+<p>Quantos km seu carro faz com 1 litro?</p><input id="consumo" inputmode="decimal" placeholder="Ex.: 10,5" aria-label="Km por litro">
+<p>Preço do litro (R$)</p><input id="preco" inputmode="decimal" placeholder="Veja no posto" aria-label="Preço do litro">
+<p>O valor é uma estimativa só de combustível, sem pedágio.</p></section>
 <section id="pg-volume" hidden><div class="cab"><button type="button" class="volta">‹ Voltar</button><b>Volume</b></div><p>Volume da voz: <b id="vol-num"></b></p><input id="volume" type="range" min="0" max="1" step="0.1">
 <p>No iPhone, os botões laterais também mudam o volume.</p><button id="testar-vol" type="button">▶ Ouvir</button></section>
 <section id="pg-icone" hidden><div class="cab"><button type="button" class="volta">‹ Voltar</button><b>Ícone</b></div><div class="grade"><button type="button" data-op="icone" data-v="seta"></button><button type="button" data-op="icone" data-v="carro"></button><button type="button" data-op="icone" data-v="carrinho"></button><button type="button" data-op="icone" data-v="moto"></button><button type="button" data-op="icone" data-v="suv"></button><button type="button" data-op="icone" data-v="caminhonete"></button><button type="button" data-op="icone" data-v="caminhao"></button><button type="button" data-op="icone" data-v="onibus"></button><button type="button" data-op="icone" data-v="foguete"></button><button type="button" data-op="icone" data-v="cachorro"></button></div></section>
@@ -524,7 +542,12 @@ function mostrarRotas(rotas, a, b, escolhida = 0) {
   const cancelar = el('button', 'cancelar', '✕ Cancelar rota');
   cancelar.type = 'button';
   cancelar.onclick = cancelarRota;
-  $('cartao').append(ir, cancelar);
+  const clima = el('div', 'clima', 'Vendo o clima no destino...');
+  const custoBox = caixaDeCusto(r.distance);
+  const ped = el('div', 'pedagios', 'Procurando pedágios...');
+  $('cartao').append(custoBox, ped, clima, ir, cancelar);
+  mostrarPedagios(r, ped, custoBox);
+  climaNoDestino(b, r.duration, clima);
   $('cartao').hidden = false;
   document.body.classList.add('rota');
 }
@@ -780,6 +803,10 @@ function atualizar(pos) {
   const kmh = Math.round(Math.max(0, ms) * 3.6 * (1 + opc.ajuste / 100));
   $('nav-vel').textContent = kmh;
   nav.kmh = kmh;
+  if (antes && c.accuracy < 30 && kmh > 3) {
+    nav.andou += mapa.distance(antes.p, p);
+    nav.maxima = Math.max(nav.maxima, kmh);
+  }
   limiteDaVia(p);
   $('placa').hidden = !nav.limite;
   $('placa').textContent = nav.limite || '';
@@ -905,7 +932,7 @@ $('mapa').addEventListener('touchend', (e) => { if (nav && !e.touches.length) na
 async function manterTelaAcesa() { try { if (nav) nav.tela = await navigator.wakeLock.request('screen'); } catch {} }
 
 function iniciarNavegacao(rota, destino) {
-  nav = { destino, seguir: true, angulo: 0, alertas: [], curvas: [] };
+  nav = { destino, seguir: true, angulo: 0, alertas: [], curvas: [], inicio: Date.now(), andou: 0, maxima: 0, nome: $('destino').value || 'Viagem' };
   try { navigator.audioSession.type = 'playback'; } catch {}
   falar('Vamos lá.', false);
   carregarRota(rota);
@@ -924,6 +951,7 @@ function iniciarNavegacao(rota, destino) {
     () => { $('nav-texto').textContent = 'Sem sinal de GPS.'; }, { enableHighAccuracy: true, maximumAge: 0 });
 }
 $('sair').addEventListener('click', () => {
+  registrarViagem();
   salvar('viagem', null);
   cancelAnimationFrame(nav.quadro);
   navigator.geolocation.clearWatch(nav.gps);
@@ -1195,6 +1223,142 @@ async function ligarBussola() {
   } catch {}
 }
 document.addEventListener('click', ligarBussola, { once: true });   // o iPhone só libera depois de um toque
+
+// ===== Lugares perto (OpenStreetMap) =====
+document.querySelectorAll('[data-perto]').forEach((b) => b.addEventListener('click', async () => {
+  const [chave, valor] = b.dataset.perto.split('=');
+  const nome = b.textContent;
+  definindo = null;
+  document.body.classList.remove('mini');
+  abrirBusca();
+  document.activeElement.blur();
+  $('historico').replaceChildren();
+  $('postos').replaceChildren();
+  avisar('Procurando ' + nome + '...');
+  try {
+    const p = eu ? { lat: eu.getLatLng().lat, lon: eu.getLatLng().lng } : await minhaLocalizacao();
+    const d = await overpass(`nwr[${chave}=${valor}](around:8000,${p.lat},${p.lon});out center 80;`);
+    const lista = d.elements.map((e) => ({ texto: e.tags?.name || nome, lat: e.lat ?? e.center.lat, lon: e.lon ?? e.center.lon }))
+      .map((x) => ({ ...x, m: mapa.distance([p.lat, p.lon], [x.lat, x.lon]) }))
+      .sort((x, y) => x.m - y.m).slice(0, 10);
+    avisar(lista.length ? '' : 'Não achei nada cadastrado num raio de 8 km.');
+    $('postos').replaceChildren(...lista.map((x) => botao(`${x.texto} · ${metros(x.m)} em linha reta`, () => { $('postos').replaceChildren(); irPara(x); })));
+  } catch { avisar('A busca falhou. Tente de novo.'); }
+}));
+
+// ===== Clima no destino, na hora da chegada (Open-Meteo) =====
+async function climaNoDestino(p, segundos, alvo) {
+  try {
+    const d = await pedir(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&hourly=temperature_2m,precipitation_probability,weather_code&forecast_days=7&timeformat=unixtime`);
+    const h = d.hourly, chegada = Date.now() / 1000 + segundos;
+    let i = h.time.findIndex((t) => t + 1800 >= chegada);
+    if (i < 0) throw new Error();
+    const c = h.weather_code[i];
+    const [icone, texto] = c === 0 ? ['☀️', 'céu limpo'] : c <= 3 ? ['⛅', 'nublado'] : c <= 48 ? ['🌫️', 'neblina']
+      : c <= 67 ? ['🌧️', 'chuva'] : c <= 77 ? ['❄️', 'neve'] : c <= 82 ? ['🌦️', 'pancadas de chuva'] : ['⛈️', 'temporal'];
+    alvo.textContent = `${icone} No destino: ${Math.round(h.temperature_2m[i])}°, ${texto} · ${h.precipitation_probability[i]}% de chance de chuva`;
+  } catch { alvo.textContent = 'Clima indisponível agora.'; }
+}
+
+// ===== Viagens feitas (ficam só no seu celular) =====
+function registrarViagem() {
+  if (!nav || nav.andou < 300) return;   // ignora testes parados
+  salvar('viagens', [{ nome: nav.nome, quando: nav.inicio, m: nav.andou, s: (Date.now() - nav.inicio) / 1000, max: nav.maxima }, ...ler('viagens', [])].slice(0, 30));
+}
+function listarViagens() {
+  const lista = ler('viagens', []);
+  $('viagens').replaceChildren(...lista.map((v) => {
+    const item = document.createElement('div');
+    item.className = 'viagem';
+    const titulo = document.createElement('b'), dados = document.createElement('small');
+    titulo.textContent = v.nome;
+    dados.textContent = `${new Date(v.quando).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} · ${metros(v.m)} · ${Math.round(v.s / 60)} min · máx. ${v.max} km/h`;
+    item.append(titulo, dados);
+    return item;
+  }));
+  if (!lista.length) $('viagens').textContent = 'Nenhuma viagem ainda. Elas aparecem quando você usa o Iniciar.';
+}
+document.querySelector('[data-pg="viagens"]').addEventListener('click', listarViagens);
+$('apagar-viagens').addEventListener('click', () => { salvar('viagens', []); listarViagens(); });
+
+// ===== Custo da viagem: litros = km / consumo =====
+const numeroBr = (t) => parseFloat(String(t).replace(',', '.')) || 0;
+const reais = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+function textoDoCusto(m, pedagio = 0) {
+  const { consumo, preco } = ler('carro', {});
+  const kml = numeroBr(consumo), litro = numeroBr(preco);
+  if (kml <= 0 || litro <= 0) return '⛽ Toque para calcular o custo desta viagem';
+  const litros = m / 1000 / kml, total = litros * litro + pedagio;
+  return `💰 Cerca de ${reais(total)}${pedagio ? ' com pedágio' : ' de combustível'} (${litros.toFixed(1).replace('.', ',')} L) · ida e volta ${reais(2 * total)}`;
+}
+function caixaDeCusto(m) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'clima custo';
+  b.dataset.m = m;
+  b.textContent = textoDoCusto(m);
+  b.onclick = () => { pagina('custo'); $('config').hidden = false; };
+  return b;
+}
+['consumo', 'preco'].forEach((id) => {
+  $(id).value = ler('carro', {})[id] || '';
+  $(id).addEventListener('input', () => {
+    salvar('carro', { consumo: $('consumo').value, preco: $('preco').value });
+    document.querySelectorAll('.custo').forEach((b) => { b.textContent = textoDoCusto(+b.dataset.m, +b.dataset.pedagio || 0); });
+  });
+});
+
+// ===== Pedágios: locais do OpenStreetMap, valores que você informa =====
+function longeDaRota(coords, lat, lon) {
+  const k = Math.cos(lat * Math.PI / 180);
+  let menor = Infinity;
+  for (let i = 1; i < coords.length; i++) {
+    const [ax, ay] = coords[i - 1], [bx, by] = coords[i];
+    const dx = (bx - ax) * k, dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((lon - ax) * k * dx + (lat - ay) * dy) / (dx * dx + dy * dy || 1)));
+    menor = Math.min(menor, Math.hypot((ax + (bx - ax) * t - lon) * k, ay + dy * t - lat) * 111320);
+  }
+  return menor;
+}
+async function acharPedagios(rota) {
+  const c = rota.geometry.coordinates;
+  const caixa = L.latLngBounds(c.map(([x, y]) => [y, x])).pad(0.01);
+  const onde = `(${caixa.getSouth()},${caixa.getWest()},${caixa.getNorth()},${caixa.getEast()})`;
+  const d = await overpass(`(node[barrier=toll_booth]${onde};node[highway=toll_gantry]${onde};);out;`);
+  const achados = [];
+  d.elements.forEach((e) => {
+    if (longeDaRota(c, e.lat, e.lon) > 30) return;
+    if (achados.some((p) => mapa.distance([p.lat, p.lon], [e.lat, e.lon]) < 600)) return;  // mesma praça
+    achados.push({ lat: e.lat, lon: e.lon, nome: e.tags?.name || e.tags?.ref || 'Pedágio' });
+  });
+  return achados;
+}
+const valorSalvo = (p) => ler('pedagios', []).find((x) => mapa.distance([x.lat, x.lon], [p.lat, p.lon]) < 600)?.valor;
+async function mostrarPedagios(rota, alvo, custoBox) {
+  try {
+    rota.pedagios ??= await acharPedagios(rota);
+  } catch { alvo.textContent = '🛣️ Não consegui procurar os pedágios agora.'; return; }
+  const desenhar = () => {
+    const total = rota.pedagios.reduce((soma, p) => soma + (valorSalvo(p) || 0), 0);
+    const faltam = rota.pedagios.filter((p) => valorSalvo(p) == null).length;
+    custoBox.dataset.pedagio = total;
+    custoBox.textContent = textoDoCusto(rota.distance, total);
+    if (!rota.pedagios.length) { alvo.textContent = '🛣️ Nenhum pedágio cadastrado nesta rota.'; return; }
+    const aviso = document.createElement('div');
+    aviso.textContent = faltam ? `🛣️ ${rota.pedagios.length} pedágio(s). Toque para informar o valor (falta ${faltam}).` : `🛣️ Pedágios: ${reais(total)}`;
+    alvo.replaceChildren(aviso, ...rota.pedagios.map((p, i) => {
+      const v = valorSalvo(p);
+      return botao(`${p.nome} ${i + 1} · ${v == null ? 'informar valor' : reais(v)}`, () => {
+        const resposta = prompt('Valor deste pedágio para o seu carro (R$):', v ?? '');
+        if (resposta == null || !resposta.trim()) return;
+        const resto = ler('pedagios', []).filter((x) => mapa.distance([x.lat, x.lon], [p.lat, p.lon]) >= 600);
+        salvar('pedagios', [...resto, { lat: p.lat, lon: p.lon, valor: numeroBr(resposta) }]);
+        desenhar();
+      });
+    }));
+  };
+  desenhar();
+}
 </script>
 </body>
 </html>
