@@ -187,6 +187,24 @@
   #cartao { border-top:4px solid #b5611f; }
   .ponta { width:12px; height:12px; border:3px solid #b5611f; border-radius:50%; }
   .ponta.fim { background:#b5611f; border-radius:2px; }
+  /* botões em grafite com detalhe cobre */
+  body.mini:not(.cheio) #barra, body.mini:not(.cheio) #atalhos button, #aqui, #opcoes-inicio { background:#18212f; color:#fff; }
+  body.mini:not(.cheio) #atalhos button { box-shadow:none; }
+  #aqui, #opcoes-inicio { color:#e9a368; }
+  #barra svg rect { fill:#b5611f; }
+  #motor { background:#2b374b; color:#fff; }
+  [data-atalho]::before { content:""; display:inline-block; width:15px; height:15px; margin-right:6px; vertical-align:-2px; background:#e9a368; }
+  [data-atalho="casa"]::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M3 11l9-7 9 7M6 10v10h12V10'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M3 11l9-7 9 7M6 10v10h12V10'/%3E%3C/svg%3E") center/contain no-repeat; }
+  [data-atalho="trabalho"]::before { -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M3 8h18v12H3zM9 8V4h6v4'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M3 8h18v12H3zM9 8V4h6v4'/%3E%3C/svg%3E") center/contain no-repeat; }
+  /* teste: pesquisa embaixo, perto do dedão */
+  body.baixo.mini:not(.cheio):not(.rota) form { top:auto; bottom:calc(30px + env(safe-area-inset-bottom)); flex-direction:column; }
+  body.baixo.mini:not(.cheio):not(.rota) #atalhos { order:-1; }
+  body.baixo.mini:not(.rota) #buscar { bottom:calc(165px + env(safe-area-inset-bottom)); }
+  body.baixo.mini:not(.rota) #aqui { bottom:calc(231px + env(safe-area-inset-bottom)); }
+  body.baixo.mini:not(.rota) #opcoes-inicio { bottom:calc(297px + env(safe-area-inset-bottom)); }
+  body.baixo.mini:not(.rota) #marca { bottom:auto; top:calc(14px + env(safe-area-inset-top)); }
+  body.baixo.mini:not(.cheio):not(.rota) #aviso { bottom:auto; top:calc(44px + env(safe-area-inset-top)); }
+  body.baixo #retomar { bottom:calc(170px + env(safe-area-inset-bottom)); }
 </style>
 </head>
 <body>
@@ -238,6 +256,7 @@
   <button type="button" class="item" data-pg="icone">Ícone de navegação<i>›</i></button>
   <button type="button" class="item" data-pg="viagens">Viagens feitas<i>›</i></button>
   <button type="button" class="item" data-pg="custo">Custo da viagem<i>›</i></button>
+  <button type="button" class="item" data-pg="barra">Posição da pesquisa<i>›</i></button>
   <button type="button" class="item" data-pg="veloc">Velocímetro<i>›</i></button></section>
 <section id="pg-voz" hidden><div class="cab"><button type="button" class="volta">‹ Voltar</button><b>Voz</b></div><p>Tipo</p><div class="grupo"><button type="button" data-op="genero" data-v="f">Feminina</button><button type="button" data-op="genero" data-v="m">Masculina</button></div>
 <p>Voz do aparelho</p><select id="vozes" aria-label="Voz do aparelho"></select>
@@ -250,8 +269,18 @@
 <div id="viagens"></div><button id="apagar-viagens" type="button">Apagar viagens</button></section>
 <section id="pg-custo" hidden><div class="cab"><button type="button" class="volta">‹ Voltar</button><b>Custo</b></div>
 <p>Quantos km seu carro faz com 1 litro?</p><input id="consumo" inputmode="decimal" placeholder="Ex.: 10,5" aria-label="Km por litro">
+<p>Não sabe? Use uma média aproximada</p>
+<select id="motor" aria-label="Motor"><option value="13,15">Motor 1.0</option><option value="11,14">Motor 1.3 a 1.6</option><option value="9,12">Motor 1.8 a 2.0</option></select>
+<div class="grupo"><button type="button" class="media" data-i="0">Mais cidade</button><button type="button" class="media" data-i="1">Mais estrada</button></div>
+<p>Média com gasolina. Com etanol, o carro faz cerca de 30% menos.</p>
+<p><b>Consumo real:</b> encha o tanque e zere o contador parcial. Na próxima vez, encha de novo e informe:</p>
+<input id="km-rodados" inputmode="decimal" placeholder="Km rodados" aria-label="Km rodados">
+<input id="litros" inputmode="decimal" placeholder="Litros que entraram" aria-label="Litros abastecidos">
+<button type="button" id="calc-real">Calcular meu consumo</button><p id="calc-res"></p>
 <p>Preço do litro (R$)</p><input id="preco" inputmode="decimal" placeholder="Veja no posto" aria-label="Preço do litro">
 <p>O valor é uma estimativa só de combustível, sem pedágio.</p></section>
+<section id="pg-barra" hidden><div class="cab"><button type="button" class="volta">‹ Voltar</button><b>Pesquisa</b></div>
+<div class="grupo"><button type="button" data-op="barra" data-v="baixo">Embaixo</button><button type="button" data-op="barra" data-v="cima">Em cima</button></div></section>
 <section id="pg-volume" hidden><div class="cab"><button type="button" class="volta">‹ Voltar</button><b>Volume</b></div><p>Volume da voz: <b id="vol-num"></b></p><input id="volume" type="range" min="0" max="1" step="0.1">
 <p>No iPhone, os botões laterais também mudam o volume.</p><button id="testar-vol" type="button">Ouvir</button></section>
 <section id="pg-icone" hidden><div class="cab"><button type="button" class="volta">‹ Voltar</button><b>Ícone</b></div><div class="grade"><button type="button" data-op="icone" data-v="seta"></button><button type="button" data-op="icone" data-v="carro"></button><button type="button" data-op="icone" data-v="carrinho"></button><button type="button" data-op="icone" data-v="moto"></button><button type="button" data-op="icone" data-v="suv"></button><button type="button" data-op="icone" data-v="caminhonete"></button><button type="button" data-op="icone" data-v="caminhao"></button><button type="button" data-op="icone" data-v="onibus"></button><button type="button" data-op="icone" data-v="foguete"></button><button type="button" data-op="icone" data-v="cachorro"></button></div></section>
@@ -660,7 +689,7 @@ $('aqui').addEventListener('click', async () => {
 let nav = null;
 const ler = (k, padrao) => { try { return JSON.parse(localStorage.getItem('mapszure-' + k)) ?? padrao; } catch { return padrao; } };
 const salvar = (k, v) => { try { localStorage.setItem('mapszure-' + k, JSON.stringify(v)); } catch {} };
-const opc = { som: true, genero: 'f', ajuste: 0, volume: 1, voz: '', modo: 'alertas', icone: 'seta', ...ler('opcoes', {}) };
+const opc = { som: true, genero: 'f', barra: 'baixo', ajuste: 0, volume: 1, voz: '', modo: 'alertas', icone: 'seta', ...ler('opcoes', {}) };
 if (!ler('so-radar', false)) { opc.modo = 'alertas'; salvar('so-radar', true); }
 
 // ----- Voz -----
@@ -1368,6 +1397,28 @@ async function mostrarPedagios(rota, alvo, custoBox) {
   };
   desenhar();
 }
+
+// ===== Consumo: média por motor ou conta real (km ÷ litros) =====
+function usarConsumo(valor, texto) {
+  $('consumo').value = valor;
+  $('consumo').dispatchEvent(new Event('input'));
+  $('calc-res').textContent = texto;
+}
+document.querySelectorAll('.media').forEach((b) => b.addEventListener('click', () => {
+  const v = $('motor').value.split(',')[b.dataset.i];
+  usarConsumo(v, `Usando ${v} km por litro (aproximado).`);
+}));
+$('calc-real').addEventListener('click', () => {
+  const kml = numeroBr($('km-rodados').value) / numeroBr($('litros').value);
+  if (!(kml > 2 && kml < 40)) { $('calc-res').textContent = 'Confira os km e os litros.'; return; }
+  const v = kml.toFixed(1).replace('.', ',');
+  usarConsumo(v, `Seu carro fez ${v} km por litro.`);
+});
+
+// ===== Pesquisa embaixo ou em cima =====
+const posicionar = () => document.body.classList.toggle('baixo', opc.barra === 'baixo');
+document.querySelectorAll('[data-op="barra"]').forEach((b) => b.addEventListener('click', posicionar));
+posicionar();
 </script>
 </body>
 </html>
